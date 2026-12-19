@@ -156,13 +156,19 @@ export function renameField(schema: SchemaSpec, tableId: string, fieldId: string
   const table = schema.tables.find((t) => t.id === tableId);
   const old = table?.fields.find((f) => f.id === fieldId)?.name;
   if (!table || old === undefined) return schema;
+  // Names are edited one keystroke at a time. While this field shares its old or new name with another field
+  // (typing "identifier" passes through "id"), a key that points at that name may belong to the other field:
+  // leave the keys alone instead of dragging them along.
+  const ambiguous =
+    table.fields.some((o) => o.id !== fieldId && (o.name === old || o.name === name)) ||
+    schema.tables.some((t) => t.id !== tableId && t.name === table.name);
   return {
     ...schema,
     tables: schema.tables.map((t) => ({
       ...t,
       fields: t.fields.map((f) => {
         if (t.id === tableId && f.id === fieldId) return { ...f, name };
-        if (f.type === "foreign_key" && f.options.table === table.name && f.options.field === old) return { ...f, options: { ...f.options, field: name } };
+        if (!ambiguous && f.type === "foreign_key" && f.options.table === table.name && f.options.field === old) return { ...f, options: { ...f.options, field: name } };
         return f;
       }),
     })),
@@ -173,12 +179,14 @@ export function renameField(schema: SchemaSpec, tableId: string, fieldId: string
 export function renameTable(schema: SchemaSpec, tableId: string, name: string): SchemaSpec {
   const old = schema.tables.find((t) => t.id === tableId)?.name;
   if (old === undefined) return schema;
+  // As for fields: while two tables share the name, keys that point at it stay where they are.
+  const ambiguous = schema.tables.some((t) => t.id !== tableId && (t.name === old || t.name === name));
   return {
     ...schema,
     tables: schema.tables.map((t) => ({
       ...t,
       name: t.id === tableId ? name : t.name,
-      fields: t.fields.map((f) => (f.type === "foreign_key" && f.options.table === old ? { ...f, options: { ...f.options, table: name } } : f)),
+      fields: t.fields.map((f) => (!ambiguous && f.type === "foreign_key" && f.options.table === old ? { ...f, options: { ...f.options, table: name } } : f)),
     })),
   };
 }

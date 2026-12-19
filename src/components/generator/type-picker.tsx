@@ -43,6 +43,7 @@ export function TypePicker({ open, onOpenChange, current, title, onPick }: Props
               onKeyDown={(e) => {
                 if (e.key === "Enter" && matches.length > 0) {
                   e.preventDefault();
+                  setQuery("");
                   onPick(matches[0].id);
                 }
               }}
@@ -65,7 +66,11 @@ export function TypePicker({ open, onOpenChange, current, title, onPick }: Props
                     <button
                       key={type.id}
                       type="button"
-                      onClick={() => onPick(type.id)}
+                      onClick={() => {
+                        // Start the next search empty: the box used to keep the last word.
+                        setQuery("");
+                        onPick(type.id);
+                      }}
                       aria-pressed={type.id === current}
                       className={cn(
                         "rounded-lg border px-3 py-2 text-left transition-colors hover:border-brand/60 hover:bg-brand-soft/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",

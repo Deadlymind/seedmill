@@ -106,7 +106,8 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
     if (initial.problem) toast.error(initial.problem);
     if (initial.notice) {
       const previous = initial.previous;
-      toast.success(initial.notice, previous ? { action: { label: "Undo", onClick: () => setWork(previous) } } : undefined);
+      // A long life for this one: Undo is the only way back to the work the link or template replaced.
+      toast.success(initial.notice, previous ? { duration: 60_000, action: { label: "Undo", onClick: () => setWork(previous) } } : undefined);
     }
   }, [initial]);
 
@@ -127,6 +128,23 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
     setExpanded(new Set());
     toast.success(message, { action: { label: "Undo", onClick: () => setWork(previous) } });
   };
+
+  // A share link pasted into a tab that is already on this page only changes the hash, which does not reload
+  // the page: open it here too.
+  useEffect(() => {
+    const onHash = () => {
+      const hash = /^#s=(.+)$/.exec(window.location.hash);
+      if (!hash) return;
+      window.history.replaceState(null, "", window.location.pathname);
+      try {
+        replaceWork({ ...work, schema: decodeSchema(hash[1]), activeTable: 0 }, "Opened the schema from the link");
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "The link could not be read.");
+      }
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  });
 
   const toggle = (fieldId: string) =>
     setExpanded((current) => {

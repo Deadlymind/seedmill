@@ -975,13 +975,15 @@ T.push({
   ],
   shape: (o) => {
     const { values } = parseList(str(o, "values", ""));
-    const numeric = values.length > 0 && values.every((v) => v !== "" && Number.isFinite(Number(v)));
+    const numeric = values.length > 0 && values.every((v) => /^-?(?:(?:0|[1-9]\d{0,14})(?:\.\d+)?|\.\d+)$/.test(v));
     return { kind: numeric ? (values.every((v) => Number.isInteger(Number(v))) ? "integer" : "number") : "string" };
   },
   create: (o) => {
     const parsed = parseList(str(o, "values", ""));
     if (parsed.values.length === 0) throw new FieldConfigError("Add at least one value to the list.");
-    const numeric = parsed.values.every((v) => v !== "" && Number.isFinite(Number(v)));
+    // Only values written as plain numbers become numbers: 02134 is a ZIP code, 0x1A and 1e3 are text, and a
+    // 20-digit id does not fit in a number.
+    const numeric = parsed.values.every((v) => /^-?(?:(?:0|[1-9]\d{0,14})(?:\.\d+)?|\.\d+)$/.test(v));
     const values: Value[] = numeric ? parsed.values.map(Number) : parsed.values;
     if (str(o, "mode", "random") === "sequence") return (_, row) => values[row % values.length];
     const cumulative: number[] = [];

@@ -17,6 +17,8 @@ type Node =
 /** How many extra repeats an open-ended quantifier (`*`, `+`, `{n,}`) may add. */
 const OPEN_REPEAT = 8;
 const MAX_REPEAT = 1000;
+/** The longest value one pattern may produce. Nested quantifiers multiply: (.{1000}){1000} is a megabyte per cell. */
+const MAX_LENGTH = 10_000;
 
 const DIGITS = "0123456789";
 const LOWER = "abcdefghijklmnopqrstuvwxyz";
@@ -32,6 +34,21 @@ const without = (universe: string, excluded: string) => {
 };
 
 export class RegexSyntaxError extends Error {}
+
+function maxLength(n: Node): number {
+  switch (n.t) {
+    case "lit":
+      return n.text.length;
+    case "set":
+      return 1;
+    case "seq":
+      return n.items.reduce((sum, item) => sum + maxLength(item), 0);
+    case "alt":
+      return n.options.reduce((max, option) => Math.max(max, maxLength(option)), 0);
+    case "rep":
+      return n.max * maxLength(n.node);
+  }
+}
 
 class Parser {
   private i = 0;
@@ -223,9 +240,11 @@ function emit(node: Node, rng: Rng): string {
 /** Compiles `pattern` into a generator. Throws RegexSyntaxError when the pattern is not supported. */
 export function compileRegex(pattern: string): (rng: Rng) => string {
   let source = pattern.trim();
-  // Accept the /pattern/flags form too.
-  const slashed = /^\/(.*)\/[a-z]*$/.exec(source);
+  // Accept the /pattern/flags form too, but not a pattern that merely starts and ends with a slash, such as
+  // /users/\d{4}/profile/: inside the slashes of the /pattern/ form every other slash is escaped.
+  const slashed = /^\/((?:[^/\\]|\\.)+)\/[dgimsuvy]*$/.exec(source);
   if (slashed) source = slashed[1];
   const ast = new Parser(source).parse();
+  if (maxLength(ast) > MAX_LENGTH) throw new RegexSyntaxError(`This pattern can produce values longer than ${MAX_LENGTH.toLocaleString("en-US")} characters`);
   return (rng) => emit(ast, rng);
 }

@@ -131,7 +131,8 @@ function compileTable(schema: SchemaSpec, tableIndex: number, lookup: TableLooku
             ...shape,
             rows: Math.max(0, table.rows),
             read: (row) => {
-              selfReader ??= self!.createReader();
+              // Not self.createReader(): a formula over this column is sampled before `self` exists.
+              selfReader ??= createReader();
               return selfReader.cell(row, column);
             },
           };
