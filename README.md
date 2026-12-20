@@ -1,5 +1,7 @@
 # SeedMill
 
+**Live site: [seedmill.deadlymind.com](https://seedmill.deadlymind.com)**
+
 A free mock data generator for developers and testers that runs entirely in the browser. There is no backend, database, authentication or paid API: schemas are built, rows are generated and files are written on the user's device.
 
 ## Features
