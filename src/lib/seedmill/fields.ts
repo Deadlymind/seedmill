@@ -213,7 +213,8 @@ T.push({
   suggestedName: "id",
   unique: true,
   options: [{ key: "start", label: "Start at", type: "number", default: 1, step: 1 }],
-  shape: () => ({ kind: "integer" }),
+  // A start near or past the 32-bit limit needs a wider SQL column.
+  shape: (o) => ({ kind: Math.abs(Math.trunc(num(o, "start", 1))) + 10_000_000 > 2147483647 ? "bigint" : "integer" }),
   create: (o) => {
     const start = Math.trunc(num(o, "start", 1));
     return (_, row) => start + row;
@@ -775,7 +776,8 @@ T.push({
     const pattern = str(o, "format", "HH:mm:ss");
     const format = compileDateFormat(pattern);
     const withSeconds = pattern.includes("ss");
-    const end = withSeconds ? to + 59 : to;
+    // The last minute counts in full: drawn to the second and then cut to the minute, it got 1 second in 60.
+    const end = to + 59;
     return (rng) => {
       const seconds = rng.int(from, Math.min(end, 86399));
       return format((withSeconds ? seconds : seconds - (seconds % 60)) * 1000);

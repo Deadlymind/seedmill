@@ -255,6 +255,22 @@ function compileTable(schema: SchemaSpec, tableIndex: number, lookup: TableLooku
     shapes[i] = inferKind(sample);
   });
 
+  // A text column whose first rows are longer than 255 characters is declared TEXT, not VARCHAR(255).
+  fields.forEach((_, i) => {
+    if (shapes[i].kind !== "string" || !gens[i]) return;
+    try {
+      for (let row = 0; row < Math.min(50, Math.max(0, table.rows)); row++) {
+        const value = main.cell(row, i);
+        if (typeof value === "string" && value.length > 255) {
+          shapes[i] = { ...shapes[i], kind: "text" };
+          return;
+        }
+      }
+    } catch {
+      // A cell that cannot be built is reported where the rows are generated.
+    }
+  });
+
   const columns: Column[] = fields.map((field, i) => {
     const type = getFieldType(field.type);
     const derived = Boolean(type?.derived);

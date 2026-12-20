@@ -143,7 +143,9 @@ const numeric = (fn: (...n: number[]) => number, min: number, max = min): Fn => 
   },
 });
 
-const roundTo = (x: number, digits = 0) => {
+const roundTo = (x: number, digits = 0): number => {
+  // Halves round away from zero on both sides, as in spreadsheets and SQL: round(-2.5) is -3.
+  if (x < 0) return -roundTo(-x, digits);
   const d = Math.max(0, Math.min(12, Math.trunc(digits)));
   // Shifting the exponent as text avoids 1.005 * 100 = 100.49999999999999.
   return Number(Math.round(Number(`${x}e${d}`)) + `e-${d}`);
@@ -153,6 +155,7 @@ const slug = (text: string) =>
   text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ß/g, "ss")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
