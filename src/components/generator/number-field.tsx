@@ -44,7 +44,7 @@ export function NumberField({ value, onValueChange, allowEmpty = false, integer 
   return (
     <Input
       {...props}
-      type="text"
+      type="text" dir="ltr"
       inputMode={integer ? "numeric" : "decimal"}
       value={text}
       onChange={(event) => {

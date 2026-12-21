@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FORMATS, type ExportOptions } from "@/lib/seedmill/formats";
 import type { SchemaSpec } from "@/lib/seedmill/types";
@@ -86,7 +87,7 @@ export function useExport() {
         if (!picker) return;
         try {
           const extension = "." + request.fileName.split(".").pop();
-          const handle = await picker({ suggestedName: request.fileName, types: [{ description: `${format.label} file`, accept: { [format.mime.split(";")[0]]: [extension] } }] });
+          const handle = await picker({ suggestedName: request.fileName, types: [{ description: t(`${format.label} file`), accept: { [format.mime.split(";")[0]]: [extension] } }] });
           writable = await handle.createWritable();
         } catch (error) {
           // Closing the dialog is not an error.

@@ -1,5 +1,8 @@
 "use client";
 
+import { rtl, t as translate } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { listExample, optionLabel } from "./examples";
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +23,7 @@ interface Props {
 
 /** The settings of one field, drawn from the option list of its type. */
 export function OptionEditor({ field, schema, tableId, onChange }: Props) {
+  useLocale();
   const type = getFieldType(field.type);
   const visible = type?.options.filter((o) => !o.showIf || o.showIf(field.options)) ?? [];
   if (visible.length === 0) return <p className="text-sm text-muted-foreground">This type has no settings.</p>;
@@ -36,9 +40,11 @@ function OptionControl({ def, field, schema, tableId, onChange }: Props & { def:
   const id = useId();
   const value: OptionValue = field.options[def.key] ?? def.default;
   const set = (next: OptionValue) => onChange({ [def.key]: next });
+  const example = def.key === "values" && typeof value === "string" ? listExample(value) : undefined;
   const help = def.help ? (
     <p id={`${id}-help`} className="text-xs leading-relaxed text-muted-foreground">
       {def.help}
+      {example && <span className="mt-1 block" translate="no">{example}</span>}
     </p>
   ) : null;
   const described = def.help ? `${id}-help` : undefined;
@@ -78,14 +84,14 @@ function OptionControl({ def, field, schema, tableId, onChange }: Props & { def:
       break;
     case "select":
       control = (
-        <Select value={typeof value === "string" ? value : def.default} onValueChange={set}>
-          <SelectTrigger id={id} className="w-full" aria-describedby={described}>
+        <Select dir={rtl() ? "rtl" : "ltr"} value={typeof value === "string" ? value : def.default} onValueChange={set}>
+          <SelectTrigger id={id} className="w-full whitespace-normal wrap-anywhere data-[size=default]:h-auto data-[size=default]:min-h-8 *:data-[slot=select-value]:line-clamp-none" aria-describedby={described}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {def.choices.map((choice) => (
               <SelectItem key={choice.value} value={choice.value}>
-                {choice.label}
+                <span translate="no">{optionLabel(field.type, choice.value, choice.label)}</span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -94,7 +100,7 @@ function OptionControl({ def, field, schema, tableId, onChange }: Props & { def:
       break;
     case "textarea":
       control = (
-        <Textarea
+        <Textarea dir="ltr"
           id={id}
           value={typeof value === "string" ? value : ""}
           onChange={(e) => set(e.target.value)}
@@ -133,6 +139,7 @@ function OptionControl({ def, field, schema, tableId, onChange }: Props & { def:
           spellCheck={false}
           autoComplete="off"
           aria-describedby={described}
+          dir={def.mono ? "ltr" : "auto"}
           className={cn(def.mono && "no-ligatures font-mono text-[13px]")}
         />
       );
@@ -162,7 +169,7 @@ function ReferencePicker({ id, field, schema, tableId, onChange }: Props & { id:
 
   return (
     <div className="grid gap-2 sm:grid-cols-2">
-      <Select
+      <Select dir={rtl() ? "rtl" : "ltr"}
         value={target ? tableName : undefined}
         onValueChange={(name) => {
           const next = schema.tables.find((t) => t.name === name);
@@ -178,20 +185,19 @@ function ReferencePicker({ id, field, schema, tableId, onChange }: Props & { id:
             .filter((t) => t.name.trim())
             .map((t) => (
               <SelectItem translate="no" key={t.id} value={t.name}>
-                {t.name}
-                {t.id === tableId ? " (this table)" : ""}
+                <span translate="no"><bdi>{t.name}</bdi>{t.id === tableId ? " " + translate("(this table)") : ""}</span>
               </SelectItem>
             ))}
         </SelectContent>
       </Select>
-      <Select value={columns.some((f) => f.name === fieldName) ? fieldName : undefined} onValueChange={(name) => onChange({ field: name })} disabled={!target}>
+      <Select dir={rtl() ? "rtl" : "ltr"} value={columns.some((f) => f.name === fieldName) ? fieldName : undefined} onValueChange={(name) => onChange({ field: name })} disabled={!target}>
         <SelectTrigger className="w-full" aria-label="Column">
           <SelectValue placeholder="Choose a column" />
         </SelectTrigger>
         <SelectContent>
           {columns.map((f) => (
             <SelectItem translate="no" key={f.id} value={f.name}>
-              {f.name}
+              <bdi translate="no">{f.name}</bdi>
             </SelectItem>
           ))}
         </SelectContent>

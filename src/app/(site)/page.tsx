@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HeroSample, RowLimit } from "@/components/site/hero-sample";
 import {
   ArrowRight,
   Braces,
@@ -151,7 +152,7 @@ export default function LandingPage() {
               </div>
               <div>
                 <dt className="text-muted-foreground">Rows per table</dt>
-                <dd className="tabular font-heading text-2xl font-semibold">10M</dd>
+                <dd className="tabular font-heading text-2xl font-semibold"><RowLimit /></dd>
               </div>
             </dl>
           </div>
@@ -165,30 +166,7 @@ export default function LandingPage() {
                 <span>locale: en-US</span>
                 <span>table: users</span>
               </div>
-              <div className="overflow-x-auto">
-                <table className="no-ligatures w-full font-mono text-[12.5px]">
-                  <thead>
-                    <tr className="border-b text-left text-xs text-muted-foreground">
-                      {sample.columns.map((name) => (
-                        <th key={name} scope="col" className="px-4 py-2 font-medium">
-                          {name}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sample.rows.map((row, r) => (
-                      <tr key={r} className="border-b border-border/60 last:border-b-0">
-                        {row.map((value, c) => (
-                          <td key={c} className={`px-4 py-2 whitespace-nowrap ${typeof value === "number" ? "tabular text-right" : ""}`}>
-                            {typeof value === "number" && c > 0 ? value.toFixed(2) : String(value)}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <HeroSample {...sample} />
             </div>
             <figcaption className="mt-3 text-center text-xs text-muted-foreground">Real output, generated from the seed barley-2048 when this page was built.</figcaption>
           </figure>
@@ -270,7 +248,7 @@ export default function LandingPage() {
       <section className="border-y bg-muted/30">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
           <p className="text-sm font-medium text-brand">Field types</p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">All {FIELD_TYPES.length} types</h2>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{`All ${FIELD_TYPES.length} types`}</h2>
           <div className="mt-8 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
             {GROUPS.map((group) => (
               <div key={group.id}>

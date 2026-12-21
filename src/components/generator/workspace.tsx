@@ -2,6 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AlertCircle, FileJson, LayoutTemplate, Link2, Plus, Save, Table2, Trash2 } from "lucide-react";
+import { plural, rtl, t as translate } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { Notice } from "./notice";
+import { diagnostic } from "./diagnostic";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,7 +87,15 @@ export function WorkspaceSkeleton() {
   );
 }
 
+function clearSelectionUrl() {
+  const url = new URL(window.location.href);
+  url.hash = "";
+  url.searchParams.delete("template");
+  window.history.replaceState(window.history.state, "", url.pathname + url.search);
+}
+
 function WorkspaceInner({ templateId }: { templateId: string | null }) {
+  useLocale();
   const [initial] = useState(() => boot(templateId));
   const [work, setWork] = useState<WorkState>(initial.work);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -102,12 +114,12 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
   useEffect(() => {
     if (announced.current) return;
     announced.current = true;
-    if (initial.cleanUrl) window.history.replaceState(null, "", window.location.pathname);
-    if (initial.problem) toast.error(initial.problem);
+    if (initial.cleanUrl) clearSelectionUrl();
+    if (initial.problem) toast.error(<Notice message={initial.problem} />);
     if (initial.notice) {
       const previous = initial.previous;
       // A long life for this one: Undo is the only way back to the work the link or template replaced.
-      toast.success(initial.notice, previous ? { duration: 60_000, action: { label: "Undo", onClick: () => setWork(previous) } } : undefined);
+      toast.success(<Notice message={initial.notice} />, previous ? { duration: 60_000, action: { label: "Undo", onClick: () => setWork(previous) } } : undefined);
     }
   }, [initial]);
 
@@ -122,11 +134,11 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
   const updateField = (fieldId: string, change: (field: FieldSpec) => FieldSpec) => updateTable((t) => ({ ...t, fields: t.fields.map((f) => (f.id === fieldId ? change(f) : f)) }));
 
   /** Swaps in a whole new state and offers the way back. */
-  const replaceWork = (next: WorkState, message: string) => {
+  const replaceWork = (next: WorkState, message: string, name?: string) => {
     const previous = work;
     setWork(next);
     setExpanded(new Set());
-    toast.success(message, { action: { label: "Undo", onClick: () => setWork(previous) } });
+    toast.success(<Notice message={message} name={name} />, { action: { label: "Undo", onClick: () => setWork(previous) } });
   };
 
   // A share link pasted into a tab that is already on this page only changes the hash, which does not reload
@@ -135,7 +147,7 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
     const onHash = () => {
       const hash = /^#s=(.+)$/.exec(window.location.hash);
       if (!hash) return;
-      window.history.replaceState(null, "", window.location.pathname);
+      clearSelectionUrl();
       try {
         replaceWork({ ...work, schema: decodeSchema(hash[1]), activeTable: 0 }, "Opened the schema from the link");
       } catch (error) {
@@ -196,7 +208,7 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
   const deleteField = (fieldId: string) => {
     const field = table.fields.find((f) => f.id === fieldId);
     if (!field || table.fields.length <= 1) return;
-    replaceWork({ ...work, schema: { ...schema, tables: schema.tables.map((t) => (t.id === table.id ? { ...t, fields: t.fields.filter((f) => f.id !== fieldId) } : t)) } }, `Deleted ${field.name.trim() || "the field"}`);
+    replaceWork({ ...work, schema: { ...schema, tables: schema.tables.map((t) => (t.id === table.id ? { ...t, fields: t.fields.filter((f) => f.id !== fieldId) } : t)) } }, field.name.trim() ? "Deleted {name}" : "Deleted the field", field.name.trim());
   };
 
   const addTable = () => {
@@ -207,12 +219,12 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
 
   const deleteTable = () => {
     if (schema.tables.length <= 1) return;
-    replaceWork({ ...work, schema: { ...schema, tables: schema.tables.filter((t) => t.id !== table.id) }, activeTable: Math.max(0, activeIndex - 1) }, `Deleted the ${table.name.trim() || "unnamed"} table`);
+    replaceWork({ ...work, schema: { ...schema, tables: schema.tables.filter((t) => t.id !== table.id) }, activeTable: Math.max(0, activeIndex - 1) }, table.name.trim() ? "Deleted the {name} table" : "Deleted the unnamed table", table.name.trim());
   };
 
-  const loadSchema = (next: SchemaSpec, label: string) => {
+  const loadSchema = (next: SchemaSpec, message: string, name?: string) => {
     setDialog((d) => ({ ...d, open: false }));
-    replaceWork({ ...work, schema: next, activeTable: 0 }, `Opened ${label}`);
+    replaceWork({ ...work, schema: next, activeTable: 0 }, message, name);
   };
 
   const openDialog = (tab: SchemaTab) => setDialog({ open: true, tab });
@@ -258,7 +270,7 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
                   )}
                 >
                   <Table2 className="size-4" />
-                  <span className="no-ligatures max-w-40 truncate font-mono text-[13px]">{t.name.trim() || "unnamed"}</span>
+                  <bdi translate="no" className="no-ligatures max-w-40 truncate font-mono text-[13px]">{t.name.trim() || translate("unnamed")}</bdi>
                   <span className="tabular text-xs text-muted-foreground">{formatCount(t.rows)}</span>
                   {compiled.tables[index].errors.length + compiled.tables[index].tableErrors.length > 0 && <AlertCircle className="size-3.5 text-destructive" aria-label="has problems" />}
                 </button>
@@ -272,7 +284,7 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
               <div className="space-y-1.5">
                 <Label htmlFor="table-name">Table name</Label>
                 <Input
-                  id="table-name"
+                  id="table-name" dir="auto"
                   value={table.name}
                   onChange={(e) => setSchema((s) => renameTable(s, table.id, e.target.value))}
                   spellCheck={false}
@@ -281,11 +293,11 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
                   className="no-ligatures w-56 font-mono text-[13px]"
                 />
               </div>
-              <p className="pb-2 text-sm text-muted-foreground">
-                {table.fields.length} {table.fields.length === 1 ? "field" : "fields"} · used for SQL, sheet and file names
+              <p className="pb-2 text-sm text-muted-foreground" translate="no">
+                {plural(table.fields.length, "{count} field", "{count} fields")} {translate("· used for SQL, sheet and file names")}
               </p>
               {schema.tables.length > 1 && (
-                <Button variant="ghost" size="sm" onClick={deleteTable} className="ml-auto text-muted-foreground hover:text-destructive">
+                <Button variant="ghost" size="sm" onClick={deleteTable} className="ms-auto text-muted-foreground hover:text-destructive">
                   <Trash2 /> Delete table
                 </Button>
               )}
@@ -294,8 +306,8 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
             {tableProblems.length > 0 && (
               <div role="alert" className="space-y-1 border-b bg-destructive/5 px-4 py-3 text-sm text-destructive">
                 {tableProblems.map((message) => (
-                  <p key={message} className="flex items-start gap-2">
-                    <AlertCircle className="mt-0.5 size-4 shrink-0" /> {message}
+                  <p key={message} translate="no" className="flex items-start gap-2 wrap-anywhere">
+                    <AlertCircle className="mt-0.5 size-4 shrink-0" /> {diagnostic(message)}
                   </p>
                 ))}
               </div>
@@ -306,7 +318,7 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
               <span className="w-40 xl:w-52">Field name</span>
               <span className="w-44 xl:w-48">Type</span>
               <span className="hidden flex-1 xl:block">Settings</span>
-              <span className="ml-auto w-[11.75rem]">Blank</span>
+              <span className="ms-auto w-[11.75rem]">Blank</span>
             </div>
 
             <FieldList
@@ -334,7 +346,7 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
           </section>
 
           <section aria-label="Preview" className="rounded-xl border bg-card shadow-xs">
-            <Tabs value={view} onValueChange={setView} className="gap-0">
+            <Tabs dir={rtl() ? "rtl" : "ltr"} value={view} onValueChange={setView} className="gap-0">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b p-2 pl-4">
                 <h2 className="text-base font-semibold">Preview</h2>
                 <TabsList>
@@ -343,11 +355,11 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
                 </TabsList>
               </div>
               <TabsContent value="table">
-                <PreviewTable table={compiledTable} />
+                <PreviewTable table={compiledTable} fields={table.fields} />
                 <p className="tabular border-t px-4 py-2 text-xs text-muted-foreground">
-                  {compiledTable.rows > PREVIEW_ROWS
-                    ? `Showing the first ${formatCount(PREVIEW_ROWS)} of ${formatCount(compiledTable.rows)} rows. `
-                    : `${formatCount(compiledTable.rows)} ${compiledTable.rows === 1 ? "row" : "rows"}. `}
+                  <span translate="no">{compiledTable.rows > PREVIEW_ROWS
+                    ? translate("Showing the first {limit} of {total} rows.", { limit: formatCount(PREVIEW_ROWS), total: formatCount(compiledTable.rows) })
+                    : plural(compiledTable.rows, "{number} row.", "{number} rows.", { number: formatCount(compiledTable.rows) })}</span>{" "}
                   These are exactly the rows the export will contain.
                 </p>
               </TabsContent>
@@ -397,6 +409,7 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
 
 /** The first rows written in the chosen format, so the options can be checked before a big export. */
 function OutputPreview({ compiled, activeIndex, options }: { compiled: CompiledSchema; activeIndex: number; options: ExportOptions }) {
+  useLocale();
   const format = FORMATS.find((f) => f.id === options.format) ?? FORMATS[0];
   const text = useMemo(() => {
     if (format.binary) return null;
@@ -408,11 +421,11 @@ function OutputPreview({ compiled, activeIndex, options }: { compiled: CompiledS
   }
   return (
     <>
-      <pre tabIndex={0} aria-label={`${format.label} output preview`} className="no-ligatures max-h-[420px] overflow-auto p-4 font-mono text-[12.5px] leading-relaxed focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset">
+      <pre tabIndex={0} translate="no" dir="ltr" aria-label={translate(`${format.label} output preview`)} className="no-ligatures max-h-[420px] overflow-auto p-4 font-mono text-[12.5px] leading-relaxed focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset">
         {text}
       </pre>
       <p className="border-t px-4 py-2 text-xs text-muted-foreground">
-        The first {OUTPUT_PREVIEW_ROWS} rows as {format.label}, with the options on the right applied.
+        <span translate="no">{translate(`The first ${OUTPUT_PREVIEW_ROWS} rows as ${format.label}, with the options on the right applied.`)}</span>
       </p>
     </>
   );

@@ -2,6 +2,9 @@
 
 import { useId, useMemo, useState } from "react";
 import { AlertCircle, Check, CircleX, Copy, Dices, Download, HardDriveDownload, Loader2 } from "lucide-react";
+import { rtl, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { CopyNotice } from "./notice";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,7 +18,7 @@ import { estimateBytes, exportTables, fileExtension, FORMATS, renderText, suppor
 import { randomSeed } from "@/lib/seedmill/rng";
 import type { LocaleId, SchemaSpec } from "@/lib/seedmill/types";
 import { cn } from "@/lib/utils";
-import { copyText, formatBytes, formatCount, formatDuration } from "./format";
+import { copyText, formatBytes, formatCount, formatDuration, isolate, rowCount, sizeEstimate } from "./format";
 import { NumberField } from "./number-field";
 import { canStreamToDisk, useExport } from "./use-export";
 
@@ -62,8 +65,8 @@ function PickRow<T extends string>({ label, value, onChange, choices }: { label:
       <Label htmlFor={id} className="font-normal text-muted-foreground">
         {label}
       </Label>
-      <Select value={value} onValueChange={(v) => onChange(v as T)}>
-        <SelectTrigger id={id} className="w-full">
+      <Select dir={rtl() ? "rtl" : "ltr"} value={value} onValueChange={(v) => onChange(v as T)}>
+        <SelectTrigger id={id} className="min-h-9 w-full whitespace-normal wrap-anywhere data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -79,6 +82,9 @@ function PickRow<T extends string>({ label, value, onChange, choices }: { label:
 }
 
 export function ExportPanel({ schema, compiled, activeIndex, options, onOptions, onRows, onSeed, onLocale }: Props) {
+  const lang = useLocale();
+  const languages = useMemo(() => new Intl.DisplayNames(lang, { type: "language", languageDisplay: "standard" }), [lang]);
+  const compact = useMemo(() => new Intl.NumberFormat(lang, { notation: "compact" }), [lang]);
   const ids = { rows: useId(), seed: useId(), locale: useId(), nullText: useId(), batch: useId(), root: useId(), row: useId() };
   const { state, start, cancel, reset } = useExport();
   const streamSupported = canStreamToDisk();
@@ -109,7 +115,7 @@ export function ExportPanel({ schema, compiled, activeIndex, options, onOptions,
   const copy = async () => {
     if (!compiled.ok || !canCopy) return;
     const ok = await copyText(renderText(tables, options));
-    if (ok) toast.success(`Copied ${formatCount(totalRows)} ${totalRows === 1 ? "row" : "rows"} as ${format.label}`);
+    if (ok) toast.success(<CopyNotice count={totalRows} format={format.label} />);
     else toast.error("The browser blocked the clipboard. Use Download instead.");
   };
 
@@ -119,7 +125,7 @@ export function ExportPanel({ schema, compiled, activeIndex, options, onOptions,
         <h2 className="text-base font-semibold">Generate</h2>
         <div className="space-y-1.5">
           <Label htmlFor={ids.rows}>
-            Rows{many && active ? <span className="font-normal text-muted-foreground"> in {active.name || "this table"}</span> : null}
+            <span translate="no" className="wrap-anywhere">{many && active ? t("Rows in {name}", { name: isolate(active.name || t("this table")) }) : t("Rows")}</span>
           </Label>
           <NumberField
             id={ids.rows}
@@ -143,20 +149,21 @@ export function ExportPanel({ schema, compiled, activeIndex, options, onOptions,
                   onRows(n);
                 }}
                 aria-pressed={schema.tables[activeIndex]?.rows === n}
+                title={rowCount(n)}
                 className="tabular rounded-md border px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:text-foreground"
               >
-                {n >= 1_000_000 ? `${n / 1_000_000}M` : n >= 1000 ? `${n / 1000}k` : n}
+                {lang !== "en" ? compact.format(n) : n >= 1_000_000 ? `${n / 1_000_000}M` : n >= 1000 ? `${n / 1000}k` : n}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
           <div className="space-y-1.5">
             <Label htmlFor={ids.seed}>Seed</Label>
             <div className="flex gap-1.5">
               <Input
-                id={ids.seed}
+                id={ids.seed} dir="ltr"
                 value={schema.seed}
                 onChange={(e) => {
                   reset();
@@ -183,26 +190,26 @@ export function ExportPanel({ schema, compiled, activeIndex, options, onOptions,
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={ids.locale}>Locale</Label>
-            <Select
+            <Select dir={rtl() ? "rtl" : "ltr"}
               value={schema.locale}
               onValueChange={(v) => {
                 reset();
                 onLocale(v as LocaleId);
               }}
             >
-              <SelectTrigger id={ids.locale} className="w-full">
+              <SelectTrigger id={ids.locale} className="min-h-8 w-full whitespace-normal wrap-anywhere data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {LOCALE_IDS.map((id) => (
                   <SelectItem key={id} value={id}>
-                    {LOCALES[id].label}
+                    <span translate="no">{lang === "en" ? LOCALES[id].label : languages.of(id) ?? LOCALES[id].label}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-          <p id={`${ids.seed}-help`} className="col-span-2 -mt-1 text-xs text-muted-foreground">
+          <p id={`${ids.seed}-help`} className="col-span-full -mt-1 text-xs text-muted-foreground">
             The same schema and seed always give the same data.
           </p>
         </div>
@@ -309,13 +316,13 @@ export function ExportPanel({ schema, compiled, activeIndex, options, onOptions,
                 <Label htmlFor={ids.root} className="font-normal text-muted-foreground">
                   Root element
                 </Label>
-                <Input id={ids.root} value={options.xml.root} onChange={(e) => patch("xml", { root: e.target.value })} placeholder={active?.name || "rows"} className="font-mono text-[13px]" />
+                <Input id={ids.root} translate="no" dir="ltr" value={options.xml.root} onChange={(e) => patch("xml", { root: e.target.value })} placeholder={active?.name || "rows"} className="font-mono text-[13px]" />
               </div>
               <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2">
                 <Label htmlFor={ids.row} className="font-normal text-muted-foreground">
                   Row element
                 </Label>
-                <Input id={ids.row} value={options.xml.row} onChange={(e) => patch("xml", { row: e.target.value })} placeholder="row" className="font-mono text-[13px]" />
+                <Input id={ids.row} translate="no" dir="ltr" value={options.xml.row} onChange={(e) => patch("xml", { row: e.target.value })} placeholder="row" className="font-mono text-[13px]" />
               </div>
               <CheckRow label="XML declaration" checked={options.xml.declaration} onChange={(declaration) => patch("xml", { declaration })} />
               <CheckRow label="Indent" checked={options.xml.indent} onChange={(indent) => patch("xml", { indent })} />
@@ -345,12 +352,11 @@ export function ExportPanel({ schema, compiled, activeIndex, options, onOptions,
         {problems > 0 ? (
           <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            Fix the {problems === 1 ? "problem" : `${problems} problems`} marked in the schema before exporting.
+            <span translate="no">{problems === 1 ? t("Fix the problem marked in the schema before exporting.") : t("Fix the {number} problems marked in the schema before exporting.", { number: formatCount(problems) })}</span>
           </p>
         ) : (
           <p className="tabular text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">{formatCount(totalRows)}</span> {totalRows === 1 ? "row" : "rows"}
-            {tables.length > 1 ? ` in ${tables.length} tables` : ""} · about <span className="font-medium text-foreground">{formatBytes(estimate)}</span>
+            <span translate="no">{sizeEstimate(totalRows, tables.length, estimate)}</span>
           </p>
         )}
 
@@ -362,7 +368,7 @@ export function ExportPanel({ schema, compiled, activeIndex, options, onOptions,
             <div className="tabular flex items-center justify-between gap-2 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <Loader2 className="size-3.5 animate-spin" />
-                {formatCount(state.rowsDone)} of {formatCount(state.totalRows)} rows · {formatBytes(state.bytes)}
+                <span translate="no">{t("{done} of {total} rows · {size}", { done: formatCount(state.rowsDone), total: formatCount(state.totalRows), size: formatBytes(state.bytes) })}</span>
               </span>
             </div>
             <Button variant="outline" className="w-full" onClick={cancel}>
@@ -370,11 +376,11 @@ export function ExportPanel({ schema, compiled, activeIndex, options, onOptions,
             </Button>
           </div>
         ) : (
-          <div className="flex gap-2">
-            <Button className="flex-1" size="lg" onClick={download} disabled={!compiled.ok}>
-              {toDisk && streamSupported ? <HardDriveDownload /> : <Download />} Download {format.label}
+          <div className="flex flex-wrap gap-2">
+            <Button className="h-auto min-h-10 flex-1 whitespace-normal" size="lg" onClick={download} disabled={!compiled.ok}>
+              {toDisk && streamSupported ? <HardDriveDownload /> : <Download />} <span translate="no">{t(`Download ${format.label}`)}</span>
             </Button>
-            <Button variant="outline" size="lg" onClick={copy} disabled={!compiled.ok || !canCopy} title={canCopy ? "Copy to clipboard" : format.binary ? "Excel files cannot be copied as text" : `Copy works up to ${formatCount(COPY_ROW_LIMIT)} rows`}>
+            <Button variant="outline" size="lg" onClick={copy} disabled={!compiled.ok || !canCopy} title={canCopy ? "Copy to clipboard" : format.binary ? "Excel files cannot be copied as text" : t("Copy works up to {limit} rows", { limit: formatCount(COPY_ROW_LIMIT) })}>
               <Copy /> Copy
             </Button>
           </div>
@@ -384,15 +390,17 @@ export function ExportPanel({ schema, compiled, activeIndex, options, onOptions,
           {state.status === "done" && (
             <p className="tabular flex items-start gap-2 text-brand">
               <Check className="mt-0.5 size-4 shrink-0" />
-              <span>
-                {state.toDisk ? "Saved" : "Downloaded"} <span className="font-mono text-[13px]">{state.fileName}</span>: {formatCount(state.rows)} rows, {formatBytes(state.bytes)}, in {formatDuration(state.ms)}.
+              <span translate="no" className="wrap-anywhere">
+                {t(state.toDisk ? "Saved {file}: {rows}, {size}, in {time}." : "Downloaded {file}: {rows}, {size}, in {time}.", {
+                  file: isolate(state.fileName), rows: rowCount(state.rows), size: formatBytes(state.bytes), time: formatDuration(state.ms),
+                })}
               </span>
             </p>
           )}
           {state.status === "cancelled" && <p className="text-muted-foreground">Export cancelled. Nothing was saved.</p>}
           {state.status === "error" && (
             <p role="alert" className="flex items-start gap-2 text-destructive">
-              <AlertCircle className="mt-0.5 size-4 shrink-0" /> {state.message}
+              <AlertCircle className="mt-0.5 size-4 shrink-0" /> <span translate="no" className="wrap-anywhere">{t(state.message)}</span>
             </p>
           )}
         </div>

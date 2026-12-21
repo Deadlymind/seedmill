@@ -1,6 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { isolate } from "./format";
+import { pickerExample } from "./examples";
 import { Search } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -19,8 +23,16 @@ interface Props {
 /** A searchable list of every field type, grouped, with a sample value for each. */
 export function TypePicker({ open, onOpenChange, current, title, onPick }: Props) {
   const [query, setQuery] = useState("");
-  const needle = query.trim().toLowerCase();
-  const matches = FIELD_TYPES.filter((t) => !needle || `${t.label} ${t.id} ${t.example}`.toLowerCase().includes(needle));
+  const lang = useLocale();
+  const normalize = (value: string) => value.toLocaleLowerCase(lang).normalize("NFC");
+  const needle = normalize(query.trim());
+  const matches = FIELD_TYPES.filter((type) => {
+    if (!needle) return true;
+    const group = GROUPS.find((g) => g.id === type.group);
+    const original = `${type.label} ${type.id} ${type.example} ${group?.label ?? ""}`;
+    const localized = `${t(type.label)} ${pickerExample(type.example)} ${t(group?.label ?? "")}`;
+    return normalize(localized).includes(needle) || original.toLowerCase().includes(query.trim().toLowerCase());
+  });
 
   return (
     <Dialog
@@ -54,7 +66,7 @@ export function TypePicker({ open, onOpenChange, current, title, onPick }: Props
           </div>
         </DialogHeader>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-          {matches.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No field type matches “<bdi translate="no">{query}</bdi>”. Try the Regex pattern or Template type for custom values.</p>}
+          {matches.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground"><span translate="no" className="wrap-anywhere">{t("No field type matches “{query}”. Try the Regex pattern or Template type for custom values.", { query: isolate(query) })}</span></p>}
           {GROUPS.map((group) => {
             const types = matches.filter((t) => t.group === group.id);
             if (types.length === 0) return null;
@@ -73,12 +85,12 @@ export function TypePicker({ open, onOpenChange, current, title, onPick }: Props
                       }}
                       aria-pressed={type.id === current}
                       className={cn(
-                        "rounded-lg border px-3 py-2 text-left transition-colors hover:border-brand/60 hover:bg-brand-soft/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                        "rounded-lg border px-3 py-2 text-start transition-colors hover:border-brand/60 hover:bg-brand-soft/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                         type.id === current && "border-brand bg-brand-soft/60",
                       )}
                     >
-                      <div className="text-sm font-medium">{type.label}</div>
-                      <div className="no-ligatures mt-0.5 truncate font-mono text-xs text-muted-foreground">{type.example}</div>
+                      <div translate="no" className="text-sm font-medium">{t(type.label)}</div>
+                      <div translate="no" dir="auto" className="no-ligatures mt-0.5 wrap-anywhere font-mono text-xs text-muted-foreground">{pickerExample(type.example)}</div>
                     </button>
                   ))}
                 </div>

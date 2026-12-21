@@ -3,6 +3,11 @@
 import { DndContext, PointerSensor, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { locale, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { listExample } from "./examples";
+import { diagnostic } from "./diagnostic";
+import { formatCount, isolate } from "./format";
 import { useState } from "react";
 import { AlertCircle, ChevronDown, Copy, GripVertical, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -46,8 +51,10 @@ const closestEdge: CollisionDetection = ({ collisionRect, droppableRects, droppa
 };
 
 export function FieldList(props: FieldListProps) {
+  useLocale();
   const { fields, onReorder } = props;
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState<{ name: string; index: number; count: number }>();
+  const nameOf = (id: string | number) => isolate(fields.find((f) => f.id === id)?.name.trim() || t("Field"));
   // Pointer drags go through dnd-kit. Keyboard moves are handled on the handle
   // itself (arrow keys move one place), which stays predictable with tall rows.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
@@ -56,7 +63,7 @@ export function FieldList(props: FieldListProps) {
     const to = index + step;
     if (to < 0 || to >= fields.length) return;
     onReorder(arrayMove(fields, index, to));
-    setAnnouncement(`${fields[index].name.trim() || "Field"} moved to position ${to + 1} of ${fields.length}.`);
+    setAnnouncement({ name: fields[index].name.trim(), index: to + 1, count: fields.length });
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -72,7 +79,17 @@ export function FieldList(props: FieldListProps) {
       sensors={sensors}
       collisionDetection={closestEdge}
       onDragEnd={onDragEnd}
-      accessibility={{ screenReaderInstructions: { draggable: "Press the up or down arrow key to move this field, or drag it with a pointer." } }}
+      accessibility={{
+        screenReaderInstructions: { draggable: t("Press the up or down arrow key to move this field, or drag it with a pointer.") },
+        announcements: {
+          onDragStart: ({ active }) => t("Moving {name}", { name: nameOf(active.id) }),
+          onDragOver: ({ over }) => over ? t("Position {index} of {count}", { index: fields.findIndex((f) => f.id === over.id) + 1, count: fields.length }) : undefined,
+          onDragEnd: ({ active, over }) => over
+            ? t("{name} moved to position {index} of {count}.", { name: nameOf(active.id), index: fields.findIndex((f) => f.id === over.id) + 1, count: fields.length })
+            : t("Move cancelled"),
+          onDragCancel: () => t("Move cancelled"),
+        },
+      }}
     >
       <SortableContext items={fields.map((f) => f.id)} strategy={verticalListSortingStrategy}>
         <ol className="divide-y" aria-label="Fields">
@@ -81,8 +98,8 @@ export function FieldList(props: FieldListProps) {
           ))}
         </ol>
       </SortableContext>
-      <p className="sr-only" role="status" aria-live="polite">
-        {announcement}
+      <p translate="no" className="sr-only" role="status" aria-live="polite">
+        {announcement && t("{name} moved to position {index} of {count}.", { ...announcement, name: isolate(announcement.name || t("Field")) })}
       </p>
     </DndContext>
   );
@@ -91,6 +108,13 @@ export function FieldList(props: FieldListProps) {
 function summarize(field: FieldSpec): string {
   const o = field.options;
   const text = (key: string) => (typeof o[key] === "string" ? (o[key] as string) : "");
+  const number = (key: string) => {
+    const value = o[key];
+    if (typeof value !== "number") return text(key);
+    if (locale() === "en") return String(value);
+    return Number.isInteger(value) ? formatCount(value) : value.toLocaleString(locale(), { maximumFractionDigits: 20 });
+  };
+  const range = (min: string, max: string) => t("{min} to {max}", { min: isolate(min), max: isolate(max) });
   switch (field.type) {
     case "formula":
       return text("formula");
@@ -99,9 +123,9 @@ function summarize(field: FieldSpec): string {
     case "regex":
       return text("pattern");
     case "foreign_key":
-      return o.table && o.field ? `→ ${text("table")}.${text("field")}` : "not linked yet";
+      return o.table && o.field ? `→ ${text("table")}.${text("field")}` : t("not linked yet");
     case "custom_list":
-      return text("values")
+      return listExample(text("values")) ?? text("values")
         .split(/\r?\n/)
         .map((line) => line.replace(/\s*\|.*$/, "").trim())
         .filter(Boolean)
@@ -112,19 +136,23 @@ function summarize(field: FieldSpec): string {
     case "percentage":
     case "latitude":
     case "longitude":
-      return `${o.min} to ${o.max}${o.distribution === "normal" ? ", bell curve" : ""}`;
+      return o.distribution === "normal"
+        ? t("{min} to {max}, bell curve", { min: number("min"), max: number("max") })
+        : range(number("min"), number("max"));
     case "date":
-      return `${text("from")} to ${text("to")}`;
+      return range(text("from"), text("to"));
     case "datetime":
-      return o.mode === "sequence" ? `from ${text("from").replace("T", " ")}, every ${o.step}s` : `${text("from").slice(0, 10)} to ${text("to").slice(0, 10)}`;
+      return o.mode === "sequence"
+        ? t("from {start}, every {step}s", { start: isolate(text("from").replace("T", " ")), step: number("step") })
+        : range(text("from").slice(0, 10), text("to").slice(0, 10));
     case "time":
-      return `${text("from")} to ${text("to")}`;
+      return range(text("from"), text("to"));
     case "boolean":
-      return `${o.probability}% true`;
+      return t("{value}% true", { value: number("probability") });
     case "row_number":
-      return `from ${o.start}`;
+      return t("from {start}", { start: number("start") });
     case "auto_increment":
-      return `${text("prefix")}${String(o.start).padStart(Number(o.pad) || 0, "0")}, step ${o.step}`;
+      return t("{value}, step {step}", { value: isolate(text("prefix") + String(o.start).padStart(Number(o.pad) || 0, "0")), step: number("step") });
     default:
       return "";
   }
@@ -136,7 +164,8 @@ function FieldRow({ field, index, schema, tableId, errors, expanded, onToggle, o
   const error = errors.get(field.id);
   const open = expanded.has(field.id);
   const summary = summarize(field);
-  const label = field.name.trim() || `field ${index + 1}`;
+  const label = isolate(field.name.trim() || t("field {index}", { index: index + 1 }));
+  const typeName = type ? t(type.label) : t("Unknown ({type})", { type: isolate(field.type) });
   const hasOptions = (type?.options.length ?? 0) > 0;
 
   return (
@@ -152,7 +181,7 @@ function FieldRow({ field, index, schema, tableId, errors, expanded, onToggle, o
             e.preventDefault();
             onMove(index, e.key === "ArrowUp" ? -1 : 1);
           }}
-          aria-label={`Reorder ${label}`}
+          aria-label={t("Reorder {name}", { name: label })}
           className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing"
         >
           <GripVertical className="size-4" />
@@ -160,7 +189,7 @@ function FieldRow({ field, index, schema, tableId, errors, expanded, onToggle, o
         <Input
           value={field.name}
           onChange={(e) => onRename(field.id, e.target.value)}
-          aria-label={`Name of field ${index + 1}`}
+          dir="auto" aria-label={t("Name of field {index}", { index: index + 1 })}
           aria-invalid={Boolean(error) && !field.name.trim()}
           placeholder="field_name"
           spellCheck={false}
@@ -170,22 +199,23 @@ function FieldRow({ field, index, schema, tableId, errors, expanded, onToggle, o
         <button
           type="button"
           onClick={() => onPickType(field.id)}
-          aria-label={`Type of ${label}: ${type?.label ?? field.type}. Change type`}
-          className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-md border bg-background px-3 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:w-44 sm:flex-none xl:w-48"
+          aria-label={t("Type of {name}: {type}. Change type", { name: label, type: typeName })}
+          className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-md border bg-background px-3 text-start text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:w-44 sm:flex-none xl:w-48"
         >
-          <span className="truncate">{type?.label ?? `Unknown (${field.type})`}</span>
+          <span translate="no" className="truncate" title={typeName}>{typeName}</span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
         <button
           type="button"
           onClick={() => hasOptions && onToggle(field.id)}
+          translate="no" dir="auto" title={summary}
           tabIndex={-1}
           aria-hidden="true"
-          className={cn("no-ligatures hidden min-w-0 flex-1 truncate text-left font-mono text-xs text-muted-foreground xl:block", hasOptions && "hover:text-foreground")}
+          className={cn("no-ligatures hidden min-w-0 flex-1 truncate text-start font-mono text-xs text-muted-foreground xl:block", hasOptions && "hover:text-foreground")}
         >
           {summary}
         </button>
-        <div className="ml-auto flex shrink-0 basis-full items-center justify-end gap-1 sm:basis-auto">
+        <div className="ms-auto flex shrink-0 basis-full items-center justify-end gap-1 sm:basis-auto">
           <span className="mr-1 text-xs text-muted-foreground sm:hidden" aria-hidden="true">
             Blank
           </span>
@@ -198,7 +228,7 @@ function FieldRow({ field, index, schema, tableId, errors, expanded, onToggle, o
                   integer
                   min={0}
                   max={100}
-                  aria-label={`Percent of ${label} left blank`}
+                  aria-label={t("Percent of {name} left blank", { name: label })}
                   className="tabular h-9 w-[4.25rem] pr-6 text-right"
                 />
                 <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
@@ -215,7 +245,7 @@ function FieldRow({ field, index, schema, tableId, errors, expanded, onToggle, o
                 disabled={!hasOptions}
                 aria-expanded={open}
                 aria-controls={`options-${field.id}`}
-                aria-label={`Settings for ${label}`}
+                aria-label={t("Settings for {name}", { name: label })}
               >
                 <SlidersHorizontal />
               </Button>
@@ -224,7 +254,7 @@ function FieldRow({ field, index, schema, tableId, errors, expanded, onToggle, o
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" onClick={() => onDuplicate(field.id)} aria-label={`Duplicate ${label}`}>
+              <Button variant="ghost" size="icon" onClick={() => onDuplicate(field.id)} aria-label={t("Duplicate {name}", { name: label })}>
                 <Copy />
               </Button>
             </TooltipTrigger>
@@ -232,7 +262,7 @@ function FieldRow({ field, index, schema, tableId, errors, expanded, onToggle, o
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" onClick={() => onDelete(field.id)} disabled={fields.length <= 1} aria-label={`Delete ${label}`} className="hover:text-destructive">
+              <Button variant="ghost" size="icon" onClick={() => onDelete(field.id)} disabled={fields.length <= 1} aria-label={t("Delete {name}", { name: label })} className="hover:text-destructive">
                 <Trash2 />
               </Button>
             </TooltipTrigger>
@@ -242,7 +272,7 @@ function FieldRow({ field, index, schema, tableId, errors, expanded, onToggle, o
       </div>
       {error && (
         <p role="alert" className="flex items-start gap-1.5 px-3 pb-2 pl-10 text-sm text-destructive">
-          <AlertCircle className="mt-0.5 size-4 shrink-0" /> {error}
+          <AlertCircle className="mt-0.5 size-4 shrink-0" /> <span translate="no" className="wrap-anywhere">{diagnostic(error)}</span>
         </p>
       )}
       {open && hasOptions && (
