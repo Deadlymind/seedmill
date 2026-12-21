@@ -63,8 +63,8 @@ export function PreviewTable({ table }: { table: CompiledTable }) {
             #
           </div>
           {table.columns.map((column, i) => (
-            <div key={i} role="columnheader" className="flex shrink-0 items-center gap-2 border-r px-3 last:border-r-0" style={{ width: widths[i] }} title={column.name}>
-              <span className="truncate font-mono text-foreground">{column.name}</span>
+            <div key={i} role="columnheader" className="flex shrink-0 items-center gap-2 border-r px-3 last:border-r-0" style={{ width: widths[i] }} data-user-content="" title={column.name}>
+              <span translate="no" className="truncate font-mono text-foreground">{column.name}</span>
             </div>
           ))}
         </div>
@@ -82,7 +82,7 @@ export function PreviewTable({ table }: { table: CompiledTable }) {
             {values.map((value, i) => (
               <div
                 key={i}
-                role="cell"
+                role="cell" data-user-content={value === null ? undefined : ""}
                 className={cn("flex shrink-0 items-center border-r border-border/60 px-3 last:border-r-0", typeof value === "number" && "tabular justify-end")}
                 style={{ width: widths[i] }}
                 title={typeof value === "string" && value.length > 24 ? value : undefined}

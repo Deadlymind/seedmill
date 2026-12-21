@@ -177,7 +177,7 @@ function ReferencePicker({ id, field, schema, tableId, onChange }: Props & { id:
           {schema.tables
             .filter((t) => t.name.trim())
             .map((t) => (
-              <SelectItem key={t.id} value={t.name}>
+              <SelectItem translate="no" key={t.id} value={t.name}>
                 {t.name}
                 {t.id === tableId ? " (this table)" : ""}
               </SelectItem>
@@ -190,7 +190,7 @@ function ReferencePicker({ id, field, schema, tableId, onChange }: Props & { id:
         </SelectTrigger>
         <SelectContent>
           {columns.map((f) => (
-            <SelectItem key={f.id} value={f.name}>
+            <SelectItem translate="no" key={f.id} value={f.name}>
               {f.name}
             </SelectItem>
           ))}

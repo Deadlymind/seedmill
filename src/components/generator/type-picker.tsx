@@ -54,7 +54,7 @@ export function TypePicker({ open, onOpenChange, current, title, onPick }: Props
           </div>
         </DialogHeader>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-          {matches.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No field type matches “{query}”. Try the Regex pattern or Template type for custom values.</p>}
+          {matches.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No field type matches “<bdi translate="no">{query}</bdi>”. Try the Regex pattern or Template type for custom values.</p>}
           {GROUPS.map((group) => {
             const types = matches.filter((t) => t.group === group.id);
             if (types.length === 0) return null;
