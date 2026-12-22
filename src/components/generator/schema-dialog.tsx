@@ -257,8 +257,7 @@ function ShareTab({ schema }: { schema: SchemaSpec }) {
         </div>
       </div>
       <p className="text-sm leading-relaxed text-muted-foreground">
-        The whole schema, with its seed, is packed into the part of the link after the <span className="font-mono">#</span>. Browsers do not send that part to any server, so whoever opens the link gets
-        the schema straight from the link and generates the very same rows on their own device.
+        The link stores the schema and seed after the # sign. Browsers never send that part to a server. Anyone with the link can read the schema and generate the same rows on their device.
       </p>
       <p className="tabular text-xs text-muted-foreground">
         <span translate="no">{plural(url.length, "{number} character.", "{number} characters.", { number: formatCount(url.length) })}</span>{url.length > 6000 ? " This is long for some chat and email apps; for big schemas the JSON file is safer." : ""}

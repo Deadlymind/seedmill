@@ -24,10 +24,13 @@ export function optionLabel(type: string, value: string, label: string): string 
   if (type === "boolean" && value !== "bit") {
     return `${value === "boolean" ? t("True / false") : t("Yes or no")} (${label})`;
   }
-  if (type === "color" && value === "name") return `${t("Name")} (${t("Teal")} · Teal)`;
-  if (type === "date" && (value === "MMM D, YYYY" || value === "D MMMM YYYY")) {
-    const date = new Intl.DateTimeFormat(lang, { dateStyle: value === "MMM D, YYYY" ? "medium" : "long", timeZone: "UTC" });
-    return `${label} · ${date.format(Date.UTC(2026, 2, 9))}`;
+  if ((type === "date" && value.includes("MMM")) || ((type === "datetime" || type === "time") && value.endsWith(" A"))) {
+    const date = new Intl.DateTimeFormat(lang, {
+      dateStyle: type === "time" ? undefined : value === "MMM D, YYYY" ? "medium" : "long",
+      timeStyle: type === "date" ? undefined : value.includes("ss") ? "medium" : "short",
+      timeZone: "UTC",
+    });
+    return `${label} · ${date.format(Date.UTC(2026, 2, 9, 14, 5, 9))}`;
   }
   if (type === "currency" && /^[A-Z]{3}$/.test(value)) {
     const currency = new Intl.DisplayNames(lang, { type: "currency" }).of(value);

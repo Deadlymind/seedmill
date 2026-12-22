@@ -3,7 +3,7 @@
 import { SampleDetails, sampleButton, useSampleSelection, type SampleInfo } from "@/components/sample-details";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
-import { isolate } from "./format";
+import { formatCount, isolate } from "./format";
 import { useMemo, useState } from "react";
 import type { CompiledTable } from "@/lib/seedmill/compile";
 import { previewLabels } from "./preview-labels";
@@ -104,8 +104,8 @@ export function PreviewTable({ table, fields }: { table: CompiledTable; fields: 
               className={cn("absolute left-0 flex border-b border-border/60", index % 2 === 1 && "bg-muted/30")}
               style={{ top: HEADER_HEIGHT + index * ROW_HEIGHT, height: ROW_HEIGHT, width: totalWidth, minWidth: "100%" }}
             >
-              <div role="rowheader" className="tabular sticky left-0 z-10 flex shrink-0 items-center justify-end border-r bg-card px-3 text-muted-foreground" style={{ width: INDEX_WIDTH }}>
-                {index + 1}
+              <div role="rowheader" className="tabular sticky left-0 z-10 flex shrink-0 items-center justify-end border-r bg-card px-2 text-muted-foreground" style={{ width: INDEX_WIDTH }}>
+                {formatCount(index + 1)}
               </div>
               {values.map((value, i) => (
                 <div
@@ -122,7 +122,7 @@ export function PreviewTable({ table, fields }: { table: CompiledTable; fields: 
                     style={{ scrollMarginTop: HEADER_HEIGHT, scrollMarginLeft: INDEX_WIDTH }}
                   >
                     {value === null ? (
-                      <span className="text-muted-foreground/70 italic">blank</span>
+                      <span translate="no" className="text-muted-foreground/70 italic">{t("blank")}</span>
                     ) : (
                       <span dir="auto" className={cn("truncate", typeof value === "boolean" && (value ? "text-brand" : "text-muted-foreground"))}>{display(value)}</span>
                     )}

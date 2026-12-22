@@ -55,6 +55,7 @@ export function FieldList(props: FieldListProps) {
   const { fields, onReorder } = props;
   const [announcement, setAnnouncement] = useState<{ name: string; index: number; count: number }>();
   const nameOf = (id: string | number) => isolate(fields.find((f) => f.id === id)?.name.trim() || t("Field"));
+  const position = (index: number, count: number) => ({ index: formatCount(index), count: formatCount(count) });
   // Pointer drags go through dnd-kit. Keyboard moves are handled on the handle
   // itself (arrow keys move one place), which stays predictable with tall rows.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
@@ -83,9 +84,9 @@ export function FieldList(props: FieldListProps) {
         screenReaderInstructions: { draggable: t("Press the up or down arrow key to move this field, or drag it with a pointer.") },
         announcements: {
           onDragStart: ({ active }) => t("Moving {name}", { name: nameOf(active.id) }),
-          onDragOver: ({ over }) => over ? t("Position {index} of {count}", { index: fields.findIndex((f) => f.id === over.id) + 1, count: fields.length }) : undefined,
+          onDragOver: ({ over }) => over ? t("Position {index} of {count}", position(fields.findIndex((f) => f.id === over.id) + 1, fields.length)) : undefined,
           onDragEnd: ({ active, over }) => over
-            ? t("{name} moved to position {index} of {count}.", { name: nameOf(active.id), index: fields.findIndex((f) => f.id === over.id) + 1, count: fields.length })
+            ? t("{name} moved to position {index} of {count}.", { name: nameOf(active.id), ...position(fields.findIndex((f) => f.id === over.id) + 1, fields.length) })
             : t("Move cancelled"),
           onDragCancel: () => t("Move cancelled"),
         },
@@ -99,7 +100,7 @@ export function FieldList(props: FieldListProps) {
         </ol>
       </SortableContext>
       <p translate="no" className="sr-only" role="status" aria-live="polite">
-        {announcement && t("{name} moved to position {index} of {count}.", { ...announcement, name: isolate(announcement.name || t("Field")) })}
+        {announcement && t("{name} moved to position {index} of {count}.", { ...position(announcement.index, announcement.count), name: isolate(announcement.name || t("Field")) })}
       </p>
     </DndContext>
   );
@@ -164,7 +165,7 @@ function FieldRow({ field, index, schema, tableId, errors, expanded, onToggle, o
   const error = errors.get(field.id);
   const open = expanded.has(field.id);
   const summary = summarize(field);
-  const label = isolate(field.name.trim() || t("field {index}", { index: index + 1 }));
+  const label = isolate(field.name.trim() || t("field {index}", { index: formatCount(index + 1) }));
   const typeName = type ? t(type.label) : t("Unknown ({type})", { type: isolate(field.type) });
   const hasOptions = (type?.options.length ?? 0) > 0;
 
@@ -189,9 +190,9 @@ function FieldRow({ field, index, schema, tableId, errors, expanded, onToggle, o
         <Input
           value={field.name}
           onChange={(e) => onRename(field.id, e.target.value)}
-          dir="auto" aria-label={t("Name of field {index}", { index: index + 1 })}
+          dir="auto" aria-label={t("Name of field {index}", { index: formatCount(index + 1) })}
           aria-invalid={Boolean(error) && !field.name.trim()}
-          placeholder="field_name"
+          placeholder={t("Field name")}
           spellCheck={false}
           autoComplete="off"
           className="no-ligatures h-9 min-w-0 flex-1 font-mono text-[13px] sm:w-40 sm:flex-none xl:w-52"

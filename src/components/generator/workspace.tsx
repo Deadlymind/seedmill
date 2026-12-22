@@ -294,7 +294,7 @@ function WorkspaceInner({ templateId }: { templateId: string | null }) {
                 />
               </div>
               <p className="pb-2 text-sm text-muted-foreground" translate="no">
-                {plural(table.fields.length, "{count} field", "{count} fields")} {translate("· used for SQL, sheet and file names")}
+                {plural(table.fields.length, "{number} field", "{number} fields", { number: formatCount(table.fields.length) })} {translate("· used for SQL, sheet and file names")}
               </p>
               {schema.tables.length > 1 && (
                 <Button variant="ghost" size="sm" onClick={deleteTable} className="ms-auto text-muted-foreground hover:text-destructive">

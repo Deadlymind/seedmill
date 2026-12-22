@@ -87,6 +87,9 @@ export function ExportPanel({ schema, compiled, activeIndex, options, onOptions,
   const compact = useMemo(() => new Intl.NumberFormat(lang, { notation: "compact" }), [lang]);
   const ids = { rows: useId(), seed: useId(), locale: useId(), nullText: useId(), batch: useId(), root: useId(), row: useId() };
   const { state, start, cancel, reset } = useExport();
+  // Raw browser exceptions from the worker can be in a different language.
+  // Keep the specific translated reason whenever one is available.
+  const failure = state.status === "error" ? t(state.message) : undefined;
   const streamSupported = canStreamToDisk();
   const [toDisk, setToDisk] = useState(false);
 
@@ -329,9 +332,10 @@ export function ExportPanel({ schema, compiled, activeIndex, options, onOptions,
             </>
           )}
           {options.format === "xlsx" && (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              One sheet per table, with a bold frozen header row. Numbers and true/false values are stored as real cell types. A sheet holds {formatCount(XLSX_MAX_ROWS - 1)} rows;
-              longer tables continue on further sheets.
+            <p translate="no" className="text-xs leading-relaxed text-muted-foreground">
+              {t("Each table gets its own sheet with a frozen, bold header. Numbers and booleans retain their types. After {limit} data rows, the table continues on another sheet.", {
+                limit: formatCount(XLSX_MAX_ROWS - 1),
+              })}
             </p>
           )}
           {many && supportsAllTables(options) && (
@@ -400,7 +404,10 @@ export function ExportPanel({ schema, compiled, activeIndex, options, onOptions,
           {state.status === "cancelled" && <p className="text-muted-foreground">Export cancelled. Nothing was saved.</p>}
           {state.status === "error" && (
             <p role="alert" className="flex items-start gap-2 text-destructive">
-              <AlertCircle className="mt-0.5 size-4 shrink-0" /> <span translate="no" className="wrap-anywhere">{t(state.message)}</span>
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span translate="no" className="wrap-anywhere">
+                {lang !== "en" && failure === state.message ? t("Generation failed.") : failure}
+              </span>
             </p>
           )}
         </div>

@@ -276,11 +276,9 @@ export default function LandingPage() {
           ))}
         </Accordion>
         <p className="mt-4 text-sm text-muted-foreground">
-          More answers on the{" "}
           <Link href="/faq/" className="font-medium text-foreground underline underline-offset-4 hover:text-brand">
-            FAQ page
+            View all frequently asked questions
           </Link>
-          .
         </p>
       </section>
 
