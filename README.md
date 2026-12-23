@@ -4,6 +4,10 @@
 
 A free mock data generator for developers and testers that runs entirely in the browser. There is no backend, database, authentication or paid API: schemas are built, rows are generated and files are written on the user's device.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/seedmill/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Features
 
 - **Schema builder**: a list of fields, each with a name, a type, its own options and a "percent blank" setting. Reorder by dragging the handle, or focus the handle and press the up or down arrow key.
