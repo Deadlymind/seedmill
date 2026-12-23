@@ -57,7 +57,6 @@ function* batches(table: CompiledTable, rows: number, chunkRows: number, from = 
 export function packedNames(tables: readonly { name: string }[], extension: string): string[] {
   const used = new Set<string>();
   return tables.map((table, i) => {
-    // eslint-disable-next-line no-control-regex -- these are the signs that must go
     const base = table.name.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "-").replace(/^[ .-]+|[ .]+$/g, "") || `table-${i + 1}`;
     let name = base;
     for (let k = 2; used.has(name.toLowerCase()); k++) name = `${base}-${k}`;

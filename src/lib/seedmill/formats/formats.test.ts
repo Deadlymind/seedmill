@@ -199,12 +199,12 @@ describe("sql", () => {
 
   it("loads into a real SQLite database with every value intact", () => {
     const sqlite = loadSqlite();
-    if (!sqlite) return; // This Node build has no SQLite. The escaping rules are still covered above.
+    if (!sqlite) throw new Error("This Node has no SQLite, so nothing was read back.");
     const columns = [col("id", "integer", { primary: true, nullable: false }), col('odd "name"'), col("amount", "number", { decimals: 2, fixed: true }), col("ok", "boolean")];
     const data: Value[][] = NASTY.map((s, i) => [i + 1, s, i * 1.25, i % 3 === 0]);
     data.push([NASTY.length + 1, null, null, null]);
     const table = fakeTable("we'ird \"table\"", columns, data);
-    const sql = renderText([table], options({ format: "sql", sql: { dialect: "sqlite", batch: 4, createTable: true, dropTable: true, transaction: true } }));
+    const sql = renderText([table], options({ format: "sql", sql: { dialect: "sqlite", batch: 4, createTable: true, dropTable: true, transaction: true, foreignKeys: true } }));
     const db = new sqlite.DatabaseSync(":memory:");
     db.exec(sql);
     const rows = db.prepare(`SELECT * FROM ${sqlIdentifier(table.name, "sqlite")} ORDER BY id`).all() as Record<string, unknown>[];
@@ -222,7 +222,7 @@ describe("sql", () => {
 
   it("loads every template into SQLite", () => {
     const sqlite = loadSqlite();
-    if (!sqlite) return; // This Node build has no SQLite. The escaping rules are still covered above.
+    if (!sqlite) throw new Error("This Node has no SQLite, so nothing was read back.");
     for (const template of TEMPLATES) {
       for (const locale of ["en-GB", "fr-FR"] as const) {
         const schema: SchemaSpec = { version: 1, seed: "sql", locale, tables: template.build().map((t) => ({ ...t, rows: 300 })) };
