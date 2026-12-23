@@ -277,6 +277,8 @@
   overscroll-behavior: contain;
   background: linear-gradient(var(--sky) 60px, var(--soil) 60px);
   color: var(--on-soil);
+  /* The rows are the same in every language, so they are as wide in every language. */
+  font-family: var(--text);
   scrollbar-color: var(--furrow) var(--soil);
 }
 .crop:focus-visible {
@@ -1398,7 +1400,7 @@
 }
 .bar-size,
 .bar-run {
-  flex: 1 1 150px;
+  flex: 1 1 120px;
   min-width: 0;
 }
 .bar-news {
@@ -1836,6 +1838,16 @@
   }
   .harvest-bar {
     column-gap: 18px;
+  }
+}
+/* With wide letters the two buttons for the table took a line of their own here, and the table lost two rows. */
+@media (max-width: 1240px) {
+  .table-settings {
+    column-gap: 8px;
+  }
+  .presets button {
+    min-width: 32px;
+    padding-inline: 4px;
   }
 }
 @media (max-width: 1179.98px) {

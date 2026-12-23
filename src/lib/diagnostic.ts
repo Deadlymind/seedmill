@@ -22,6 +22,9 @@ const patterns: [RegExp, string, ...string[]][] = [
   [/^One each is not possible: "([\s\S]*)" has only ([\d,]+) rows\.$/, 'One each is not possible: "{name}" has only {rows} rows.', "name", "rows"],
   [/^Range ([\s\S]+) is out of order$/, "Range {range} is out of order", "range"],
   [/^Range ([\s\S]+) is too large$/, "Range {range} is too large", "range"],
+  // Put together in the engine from its limits, so they are written out here for the list of texts.
+  [/^Quantifiers above 1000 are not supported$/, "Quantifiers above 1000 are not supported"],
+  [/^This pattern can produce values longer than 10,000 characters$/, "This pattern can produce values longer than 10,000 characters"],
 ];
 
 export function diagnostic(message: string): string {

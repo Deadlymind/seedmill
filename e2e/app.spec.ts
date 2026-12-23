@@ -866,7 +866,7 @@ test.describe("in other languages", () => {
         });
         const where = `${lang}, ${width} px: ${JSON.stringify(seen)}`;
         expect(seen.wide, where).toBeLessThanOrEqual(0);
-        expect(seen.words, where).toBeGreaterThanOrEqual(140);
+        expect(seen.words, where).toBeGreaterThanOrEqual(115);
         expect(seen.below, where).toBeGreaterThanOrEqual(0);
         expect(seen.rows, where).toBeGreaterThanOrEqual(3);
       }

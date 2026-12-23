@@ -229,6 +229,10 @@
   table-layout: fixed;
   min-width: 100%;
 }
+/* The rows are the same in every language, so they are as wide in every language. */
+:root:root .bed-rows :is(th, td, button) {
+  font-family: var(--text);
+}
 .bed-number {
   width: 66px;
 }
