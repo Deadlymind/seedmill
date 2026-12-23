@@ -10,14 +10,15 @@ import { ThemeToggle } from "./theme-toggle";
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex min-h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
+      {/* Russian and Ukrainian fill the row once the design button is in it, so there its gaps are narrower. */}
+      <div className="mx-auto flex min-h-14 max-w-6xl items-center gap-6 px-4 sm:px-6 lg:[&:is(:lang(ru),:lang(uk))]:gap-3">
         <Logo />
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
           {navLinks.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:[&:is(:lang(ru),:lang(uk))]:px-2"
             >
               {l.label}
             </Link>
