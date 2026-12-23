@@ -494,8 +494,9 @@ describe("schemas", () => {
     const key = orders.fields.findIndex((field) => field.type === "foreign_key");
     const spread = (distribution: string) => ({ ...orders, fields: orders.fields.map((field, index) => (index === key ? { ...field, options: { ...field.options, distribution } } : field)) });
     expect(["uniform", "skewed", "grouped", "one"].map((kind) => number([users, spread(kind)]))).toEqual(["1", "1", "2", "2"]);
-    expect(number([{ ...users, weeds: { missing: 2 } }])).toBe("2");
-    expect(number([{ ...users, weeds: { missing: 0 } }])).toBe("1");
+    const none = { missing: 0, doubled: 0, misspelt: 0, range: 0, broken: 0 };
+    expect(number([{ ...users, weeds: { ...none, missing: 2 } }])).toBe("2");
+    expect(number([{ ...users, weeds: none }])).toBe("1");
     expect(number([{ ...users, fields: users.fields.map((field) => ({ ...field, clean: true })) }])).toBe("2");
     // Links from before there were two designs still open.
     expect(decodeSchema(`1.${encodeSchema({ version: 1, seed: "s", locale: "en-US", tables: [users] }).slice(2)}`).tables[0].name).toBe(users.name);
