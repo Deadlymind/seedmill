@@ -240,26 +240,7 @@ export function Workspace() {
   ]);
 
   const tableErrors = plant.tableErrors;
-  const fromMenu = (act: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
-    closeFlyout(event.currentTarget);
-    act();
-  };
-  const files = (look_: string) => (
-    <>
-      <button type="button" className={look_} onClick={fromMenu(() => setFront({ is: "open" }))}>
-        <FolderOpen size={19} aria-hidden="true" />
-        Open
-      </button>
-      <button type="button" className={look_} onClick={fromMenu(() => askToRead({ text: "" }))}>
-        <ScanText size={19} aria-hidden="true" />
-        Read a schema
-      </button>
-      <button type="button" className={look_} onClick={fromMenu(() => setFront({ is: "share" }))}>
-        <Share2 size={19} aria-hidden="true" />
-        Save or share
-      </button>
-    </>
-  );
+  const windows = { onOpen: () => setFront({ is: "open" }), onRead: () => askToRead({ text: "" }), onShare: () => setFront({ is: "share" }) };
   const openPacket = (tableId: string, fieldId: string) => {
     choose(tableId, fieldId);
     setView("table");
@@ -302,9 +283,11 @@ export function Workspace() {
             <Redo2 size={21} aria-hidden="true" />
           </button>
         </div>
-        <div className="work-files">{files("btn small")}</div>
+        <div className="work-files">
+          <Files look="btn small" {...windows} />
+        </div>
         <Flyout className="icon-button work-more" label="Open, read or save" title="Open, read or save" button={<MoreHorizontal size={22} aria-hidden="true" />} sheetClass="work-menu">
-          {files("choice")}
+          <Files look="choice" {...windows} />
         </Flyout>
       </div>
 
@@ -413,6 +396,32 @@ export function Workspace() {
         </Modal>
       ) : null}
     </div>
+  );
+}
+
+type FilesProps = { look: string; onOpen: () => void; onRead: () => void; onShare: () => void };
+
+/** The ways in and out for a whole schema: as buttons in a row, or in a sheet on a phone. */
+function Files({ look, onOpen, onRead, onShare }: FilesProps) {
+  const run = (act: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
+    closeFlyout(event.currentTarget);
+    act();
+  };
+  return (
+    <>
+      <button type="button" className={look} onClick={run(onOpen)}>
+        <FolderOpen size={19} aria-hidden="true" />
+        Open
+      </button>
+      <button type="button" className={look} onClick={run(onRead)}>
+        <ScanText size={19} aria-hidden="true" />
+        Read a schema
+      </button>
+      <button type="button" className={look} onClick={run(onShare)}>
+        <Share2 size={19} aria-hidden="true" />
+        Save or share
+      </button>
+    </>
   );
 }
 

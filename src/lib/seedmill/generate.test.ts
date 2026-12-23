@@ -480,8 +480,26 @@ describe("schemas", () => {
         expect(copy.locale).toBe("fr-FR");
         expect(compileSchema(copy).tables.map((t) => [0, 1, t.rows - 1].map((r) => t.row(r)))).toEqual(expected);
       }
-      expect(encodeSchema(schema)).toMatch(/^1\.[A-Za-z0-9_-]+$/);
+      expect(encodeSchema(schema)).toMatch(/^[12]\.[A-Za-z0-9_-]+$/);
     }
+  });
+
+  // The number in front of a link decides which design opens it. The classic design knows 1 only.
+  it("marks the links that the classic design cannot open", () => {
+    const number = (tables: SchemaSpec["tables"]) => encodeSchema({ version: 1, seed: "s", locale: "en-US", tables })[0];
+    const marked = (wanted: string) => TEMPLATES.filter((template) => number(template.build()) === wanted).map((template) => template.id);
+    expect(marked("1")).toEqual(["users", "orders", "products", "blog", "sensors", "employees", "users-orders"]);
+    expect(marked("2")).toEqual(["shop", "school", "clinic", "stations"]);
+    const [users, orders] = TEMPLATES.find((template) => template.id === "users-orders")!.build();
+    const key = orders.fields.findIndex((field) => field.type === "foreign_key");
+    const spread = (distribution: string) => ({ ...orders, fields: orders.fields.map((field, index) => (index === key ? { ...field, options: { ...field.options, distribution } } : field)) });
+    expect(["uniform", "skewed", "grouped", "one"].map((kind) => number([users, spread(kind)]))).toEqual(["1", "1", "2", "2"]);
+    expect(number([{ ...users, weeds: { missing: 2 } }])).toBe("2");
+    expect(number([{ ...users, weeds: { missing: 0 } }])).toBe("1");
+    expect(number([{ ...users, fields: users.fields.map((field) => ({ ...field, clean: true })) }])).toBe("2");
+    // Links from before there were two designs still open.
+    expect(decodeSchema(`1.${encodeSchema({ version: 1, seed: "s", locale: "en-US", tables: [users] }).slice(2)}`).tables[0].name).toBe(users.name);
+    expect(() => decodeSchema("3.abc")).toThrow("This link does not contain a SeedMill schema.");
   });
 
   it("repairs odd input and rejects things that are not schemas", () => {

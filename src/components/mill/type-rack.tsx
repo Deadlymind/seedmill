@@ -56,7 +56,7 @@ const ALSO: Record<string, string> = {
 const plain = (text: string): string => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
 /** The kinds of fields that fit what somebody looks for, the best ones first. */
-function searchTypes(query: string): FieldTypeDef[] {
+function searchTypes(query: string): readonly FieldTypeDef[] {
   const words = plain(query).split(/\s+/).filter(Boolean);
   if (!words.length) return FIELD_TYPES;
   const scored = FIELD_TYPES.flatMap((type) => {
