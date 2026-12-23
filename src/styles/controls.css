@@ -172,7 +172,8 @@ textarea.field {
   border-color: var(--radish-ink);
   box-shadow: inset 0 0 0 1px var(--radish-ink);
 }
-.field.code {
+/* Code stays code beside Arabic, Urdu, Hindi and Bengali, whose own letters are set for every field. */
+:root:root .field.code {
   font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
   font-size: 14px;
 }
@@ -406,6 +407,10 @@ select.field option {
   font-synthesis: none;
   font-size: 17px;
   line-height: 1.08;
+  text-wrap: balance;
+}
+:root:is([lang="ja"], [lang="zh"]) .packet-name {
+  word-break: keep-all;
 }
 .packet-sample {
   overflow: hidden;

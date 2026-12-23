@@ -103,7 +103,6 @@
   position: relative;
   display: block;
   width: min-content;
-  min-width: 140px;
   height: 226px;
   padding: 0;
   border: 0;
@@ -113,7 +112,9 @@
   translate: 0 4px;
   transition: translate 180ms cubic-bezier(0.3, 0.9, 0.4, 1);
 }
+/* Outside English a rule for all pages takes the least width from every button. */
 :root .packet {
+  min-width: 140px;
   overflow-wrap: normal;
   hyphens: manual;
 }
@@ -534,10 +535,15 @@
   background: var(--paper);
   text-align: center;
 }
+/* Inside the circle in every language: a longer wording takes a second line. */
 .wheel-size {
+  max-width: 112px;
   margin-block-start: 5px;
   color: var(--muted);
   font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
 }
 .bed .btn:not(.main) {
   border-color: var(--soil-edge);
@@ -901,7 +907,14 @@
   line-height: 1.45;
 }
 
-@media (max-width: 1180px) {
+/* On a small laptop the seed and the wheel are narrower, so that the rows keep the width they need. */
+@media (min-width: 1217px) and (max-width: 1330px) {
+  .bed {
+    grid-template-columns: 190px minmax(0, 1fr) 244px;
+    column-gap: 20px;
+  }
+}
+@media (max-width: 1216px) {
   .bed {
     grid-template-columns: 208px minmax(0, 1fr);
   }
@@ -987,7 +1000,7 @@
     height: 200px;
     gap: 11px;
   }
-  .packet {
+  :root .packet {
     min-width: 126px;
   }
   .packet .packet-picture {

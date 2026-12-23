@@ -72,9 +72,14 @@
 .seed-field .field {
   flex: 1;
   min-width: 0;
-  border-inline-end: 0;
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+}
+/* A seed is written from left to right in every language, but the die beside it changes sides. */
+[dir="rtl"] .seed-field .field {
+  border-right: 1px solid var(--edge);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
 }
 .seed-field .icon-button {
   flex: none;
@@ -877,7 +882,9 @@
   background: linear-gradient(to right, var(--leaf) var(--part, 0%), var(--line) var(--part, 0%)) center / 100% 6px no-repeat;
   cursor: pointer;
 }
+/* The slider starts on the side of its label. */
 [dir="rtl"] .amount input[type="range"] {
+  direction: rtl;
   background-image: linear-gradient(to left, var(--leaf) var(--part, 0%), var(--line) var(--part, 0%));
 }
 .amount input[type="range"]::-webkit-slider-thumb {

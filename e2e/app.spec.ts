@@ -484,6 +484,33 @@ test.describe("generator", () => {
     expect(problems).toEqual([]);
   });
 
+  test("a JSON Schema is taken for a definition, and the file keeps to it", async ({ page }) => {
+    const problems = watch(page);
+    await open(page, "/generator/");
+    await page.evaluate(
+      (text) => {
+        const data = new DataTransfer();
+        data.setData("text/plain", text);
+        document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      },
+      JSON.stringify({ $schema: "https://json-schema.org/draft/2020-12/schema", title: "account", type: "object", required: ["code", "seats", "contact"], properties: { code: { type: "string", pattern: "^AC-[0-9]{4}$" }, seats: { type: "integer", minimum: 5, maximum: 50, multipleOf: 5 }, contact: { type: "string", format: "email" }, town: { type: "string", maxLength: 40 }, pointer: { type: "string", format: "json-pointer" } } }),
+    );
+    const front = page.getByRole("dialog", { name: "Read a schema" });
+    await expect(front.getByText("These columns do not follow every rule of the definition: account.pointer.")).toBeVisible();
+    await expect(front.getByText("tick “Leave blanks out” under File")).toBeVisible();
+    await front.getByRole("button", { name: "Grow these tables" }).click();
+    await expect(tab(page, "account")).toBeVisible();
+    await show(page, "File");
+    await side(page).getByRole("radio", { name: /^JSON/ }).check({ force: true });
+    await side(page).getByRole("checkbox", { name: "Leave blanks out" }).check();
+    const rows = JSON.parse((await saved(page, () => download(page).click())).text) as Record<string, unknown>[];
+    expect(rows).toHaveLength(100);
+    expect(rows.filter((row) => !/^AC-[0-9]{4}$/.test(String(row.code)) || Number(row.seats) % 5 || Number(row.seats) < 5 || Number(row.seats) > 50 || !/^\S+@\S+$/.test(String(row.contact)) || Object.values(row).includes(null))).toEqual([]);
+    // What may be missing is missing in some rows, and not in all.
+    expect(new Set(rows.map((row) => "town" in row))).toEqual(new Set([true, false]));
+    expect(problems).toEqual([]);
+  });
+
   test("tables are linked, and the numbers on the plan are the numbers in the file", async ({ page }) => {
     await plant(page, "users");
     await page.getByRole("button", { name: "Add table" }).first().click();
@@ -747,6 +774,80 @@ test.describe("on a phone", () => {
     }
     await page.getByRole("button", { name: "Add a field" }).first().tap();
     await picture(page, "phone-types");
+  });
+});
+
+test.describe("in other languages", () => {
+  test("packets, wheel and rows keep their shape on the home page", async ({ page }) => {
+    test.setTimeout(90_000);
+    const problems = watch(page);
+    for (const [lang, width] of [["en", 1280], ["de", 1280], ["ja", 1280], ["ar", 1280], ["de", 375], ["ar", 375]] as const) {
+      await page.setViewportSize({ width, height: 860 });
+      await open(page, `/?lang=${lang}`);
+      await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+      const seen = await page.evaluate(() => {
+        const widths = [...document.querySelectorAll(".rack .packet")].map((one) => one.getBoundingClientRect().width);
+        // As long as a translator may need it.
+        const line = document.querySelector<HTMLElement>(".wheel-size");
+        const hub = document.querySelector(".wheel-hub")?.getBoundingClientRect();
+        const rows = document.querySelector<HTMLElement>(".bed-rows");
+        const code = document.querySelector("textarea.code");
+        if (!line || !hub || !rows || !code) return null;
+        line.textContent = "65,8 КБ в формате CSV";
+        const range = document.createRange();
+        range.selectNodeContents(line);
+        const middle = { x: hub.left + hub.width / 2, y: hub.top + hub.height / 2 };
+        const corners = [...range.getClientRects()].flatMap((box) => [box.left, box.right].flatMap((x) => [box.top + 3, box.bottom - 3].map((y) => Math.hypot(x - middle.x, y - middle.y))));
+        return {
+          packets: widths.length,
+          narrowest: Math.round(Math.min(...widths)),
+          spare: Math.round(hub.width / 2 - Math.max(...corners)),
+          hidden: rows.scrollWidth - rows.clientWidth,
+          code: getComputedStyle(code).fontFamily.includes("monospace"),
+          counts: [...document.querySelectorAll(".gardens .numbers")].map((one) => one.textContent),
+        };
+      });
+      const where = `${lang}, ${width} px`;
+      expect(seen?.packets, where).toBeGreaterThan(40);
+      expect(seen?.narrowest, where).toBeGreaterThanOrEqual(width > 640 ? 140 : 126);
+      expect(seen?.spare, where).toBeGreaterThan(0);
+      expect(seen?.code, where).toBe(true);
+      expect(seen?.counts, where).toContain(lang === "de" ? "1.500" : "1,500");
+      // On a small laptop the last tag was cut off.
+      if (width === 1280) expect(seen?.hidden, where).toBeLessThanOrEqual(0);
+    }
+    expect(problems).toEqual([]);
+  });
+  test("where a page runs from right to left, sliders and fields turn round with it", async ({ page }) => {
+    await open(page, "/generator/?lang=ar");
+    await page.waitForFunction(() => document.documentElement.dir === "rtl");
+    // The seed has a line on its outer side and none towards the die.
+    const seed = page.locator(".seed-field .field");
+    expect((await page.locator(".seed-field .icon-button").boundingBox())?.x).toBeLessThan((await seed.boundingBox())?.x ?? 0);
+    expect(await seed.evaluate((one) => [getComputedStyle(one).borderLeftWidth, getComputedStyle(one).borderRightWidth])).toEqual(["0px", "1px"]);
+    await page.locator(".views").getByRole("radio").nth(2).check({ force: true });
+    const slider = page.locator(".amount").getByRole("slider").first();
+    const box = await slider.boundingBox();
+    if (!box) throw new Error("no slider");
+    // A press a fifth from the right is a fifth of the way, and the filled part lies on that side.
+    await slider.click({ position: { x: box.width * 0.8, y: box.height / 2 } });
+    const share = await slider.evaluate((one: HTMLInputElement) => Number(one.value) / Number(one.max));
+    expect(share).toBeGreaterThan(0.1);
+    expect(share).toBeLessThan(0.3);
+    expect(await slider.evaluate((one) => getComputedStyle(one).backgroundImage)).toContain("to left");
+    await picture(page, "generator-weeds-ar");
+  });
+  test("a number can be typed in the digits of the page", async ({ page }) => {
+    await open(page, "/generator/?lang=bn");
+    await page.waitForFunction(() => document.documentElement.lang === "bn");
+    const rows = page.locator(".work-table").getByRole("spinbutton").first();
+    await expect(rows).toHaveValue("২০০");
+    await rows.fill("১২৫০");
+    await rows.press("Enter");
+    await expect(rows).toHaveAttribute("aria-valuenow", "1250");
+    await rows.blur();
+    await expect(rows).toHaveValue("১,২৫০");
+    expect(await grid(page).getAttribute("aria-rowcount")).toBe("1251");
   });
 });
 

@@ -228,6 +228,14 @@ h3 {
 :root:is([lang="ja"], [lang="ko"], [lang="zh"], [lang="ru"], [lang="uk"], [lang="vi"]) :is(h1, h2) {
   line-height: 1.12;
 }
+/* Japanese breaks between phrases. A title of one long word has none, so its lines are balanced instead. */
+:root[lang="ja"] :is(summary, .site-foot strong) {
+  word-break: auto-phrase;
+}
+:root[lang="ja"] :is(.reading, .work-title) h1 {
+  word-break: normal;
+  line-break: strict;
+}
 p {
   text-wrap: pretty;
 }
