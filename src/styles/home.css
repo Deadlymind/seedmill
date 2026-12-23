@@ -231,7 +231,7 @@
 }
 /* The rows are the same in every language, so they are as wide in every language: the columns are measured in digits. */
 .bed-rows,
-:root:root .bed-rows :is(th, td, button) {
+:root:root .bed-rows.bed-rows :is(th, td, button) {
   font-family: var(--text);
 }
 .bed-number {
@@ -550,7 +550,8 @@
   text-wrap: balance;
 }
 /* Closer than the lines of Arabic, Urdu, Hindi and Bengali are elsewhere, because the circle ends there. */
-:root:root .wheel-size {
+:root:root .wheel-size,
+:root:root .wheel-hub.wheel-hub label {
   line-height: 1.25;
 }
 .bed .btn:not(.main) {
