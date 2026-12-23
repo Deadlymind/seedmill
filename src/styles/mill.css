@@ -1843,6 +1843,24 @@
     column-gap: 18px;
   }
 }
+/* Longer words: the buttons keep to the line of the file name, or the table loses two rows. */
+@media (min-width: 1180px) and (max-width: 1320px) {
+  :root:not([lang="en"]) .harvest-bar {
+    column-gap: 14px;
+  }
+  :root:not([lang="en"]) .harvest-bar .bar-what {
+    column-gap: 10px;
+  }
+  :root:not([lang="en"]) .harvest-bar .bar-what .field {
+    width: 128px;
+  }
+  :root:not([lang="en"]) .harvest-bar .bar-do {
+    gap: 6px;
+  }
+  :root:not([lang="en"]) .harvest-bar .bar-do .btn:not(.main) {
+    padding-inline: 11px;
+  }
+}
 /* With wide letters the two buttons for the table took a line of their own here, and the table lost two rows. */
 @media (max-width: 1240px) {
   .table-settings {
