@@ -82,6 +82,8 @@ test.describe("home page", () => {
     const problems = watch(page);
     await open(page, "/");
     await settle(page);
+    // The sample on a packet stays on one line: a second one would vanish in the soil.
+    expect(await page.locator(".packet .packet-sample").evaluateAll((all) => all.filter((one) => one.getBoundingClientRect().height > 26).map((one) => one.textContent))).toEqual([]);
     const wheel = page.getByRole("slider", { name: "Rows" });
     await expect(wheel).toHaveAttribute("aria-valuenow", "1000");
     await wheel.focus();

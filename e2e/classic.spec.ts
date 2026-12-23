@@ -1,7 +1,7 @@
 // Work that people begin in one design and look for in the other. Runs with both designs behind the real web server.
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
-import { type Design, listen, open, press, shows, stored } from "./both/steps";
+import { cookie, type Design, listen, open, press, shows, stored } from "./both/steps";
 
 // Both designs give the same name to these fields.
 const tableName = (page: Page) => page.getByRole("textbox", { name: "Table name" }).first();
@@ -247,25 +247,39 @@ test("what only the new design can read opens there, whatever the browser rememb
   await guest.goto(new URL("/generator/?template=clinic", address).href);
   await shows(guest, "new");
   await expect.poll(() => tables(guest, "new")).toContain("appointments");
-  // The choice of the visitor stays: the next page is the classic one again.
-  await guest.goto(new URL("/generator/", address).href);
+  // For this visit only: the browser forgets it together with its last window.
+  expect(await cookie(context)).toMatchObject([{ value: "new-visit", expires: -1 }]);
+  // A link of the classic design still opens there, for somebody who has not come through such a link.
+  await guest.goto(new URL("/?look=classic", address).href);
+  await guest.goto(new URL("/generator/?template=blog", address).href);
   await shows(guest, "classic");
   expect([...wrong, ...faults]).toEqual([]);
   await context.close();
 });
 
-test("the button that clears everything also clears the classic design", async ({ page }) => {
+test("the button that deletes everything also deletes what the classic design has, and one step brings it back", async ({ page }) => {
+  const faults = listen(page);
+  const kept = async () => Object.entries(await stored(page)).filter(([name]) => name.includes("seedmill")).sort();
   await saveThere(page, "Shop people", /^Orders/);
+  const before = await kept();
+  expect(before.map(([name]) => name)).toEqual(["local seedmill:saved:v1", "local seedmill:work:v1"]);
   await open(page, "/privacy/", "new");
-  const region = page.getByRole("region", { name: "What is kept in this browser right now" });
-  await expect(region).toContainText("Saved in the classic design");
+  const region = page.getByRole("region", { name: "Saved in this browser" });
+  const button = region.getByRole("button", { name: "Delete the saved work" });
   await expect(region).toContainText("Open in the classic design");
-  await region.getByRole("button", { name: "Clear saved work" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Clear saved work" }).click();
-  await expect(region.getByRole("button", { name: "Clear saved work" })).toBeDisabled();
-  expect(Object.keys(await stored(page)).filter((name) => name.includes("seedmill"))).toEqual([]);
+  await expect(region).toContainText("Shop people");
+  await button.click();
+  await expect(region).toContainText("There is no work in this browser.");
+  await expect(button).toBeDisabled();
+  expect(await kept()).toEqual([]);
+  await page.locator(".k-toast").filter({ hasText: "Deleted the saved work" }).getByRole("button", { name: "Undo" }).last().click();
+  await expect(region).toContainText("Shop people");
+  expect(await kept()).toEqual(before);
+  await button.click();
+  await expect(button).toBeDisabled();
   await open(page, "/generator/", "classic");
   await expect.poll(() => tables(page, "classic")).toEqual(["users"]);
+  expect(faults).toEqual([]);
 });
 
 test("the last letters before the button is pressed are not lost", async ({ page }) => {

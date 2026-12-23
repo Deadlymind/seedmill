@@ -5,12 +5,13 @@ import type { SchemaSpec, TableSpec } from "../types";
 import { readPrisma, readTypeScript } from "./code";
 import { type FactTable, ReadError, type ReadTable, type Said } from "./facts";
 import { connect, guessColumns, untangle } from "./guess";
+import { isJsonSchema, readJsonSchema } from "./json-schema";
 import { parseLines, readCsv, readJson } from "./sample";
 import { readSql } from "./sql";
 
 export { type ReadColumn, type ReadTable, ReadError, type Said } from "./facts";
 
-export type ReadKind = "sql" | "json" | "csv" | "typescript" | "prisma" | "seedmill";
+export type ReadKind = "sql" | "json" | "csv" | "typescript" | "prisma" | "jsonschema" | "seedmill";
 
 export interface ReadResult {
   kind: ReadKind;
@@ -55,6 +56,7 @@ function understand(raw: string, name: string): { kind: ReadKind; tables: FactTa
       const ours = list.some((table) => Array.isArray((table as { fields?: unknown } | null)?.fields) && ((table as { fields: unknown[] }).fields).some((field) => typeof (field as { type?: unknown } | null)?.type === "string"));
       if (ours) return { kind: "seedmill", tables: [], notes: [], schema: normalizeSchema(json) };
     }
+    if (isJsonSchema(json)) return { kind: "jsonschema", ...readJsonSchema(json, name) };
     return { kind: "json", ...readJson(json, name) };
   }
   if (/\bcreate\s+(?:\w+\s+){0,3}table\b/i.test(text)) return { kind: "sql", ...readSql(text) };
@@ -76,11 +78,10 @@ export function readSchema(raw: string, name = "rows"): ReadResult {
   const kept = full.slice(0, MAX_TABLES);
   if (kept.some((table) => table.facts.length > MAX_FIELDS)) all.push({ text: "Only the first {count} columns of a table were read.", values: { count: MAX_FIELDS } });
   const free = untangle(connect(kept.map((table) => ({ ...table, facts: table.facts.slice(0, MAX_FIELDS) }))));
-  return {
-    kind,
-    notes: [...all, ...free.notes],
-    tables: shortened(free.tables.map((table) => ({ name: table.name, rows: rowsFor(table), columns: guessColumns(table) }))),
-  };
+  const read = shortened(free.tables.map((table) => ({ name: table.name, rows: rowsFor(table), columns: guessColumns(table) })));
+  const loose = read.flatMap((table) => table.columns.filter((column) => column.loose).map((column) => `${table.name}.${column.name}`));
+  if (loose.length) free.notes.push({ text: "These columns do not follow every rule of the definition: {names}.", values: { names: loose.join(", ") } });
+  return { kind, notes: [...all, ...free.notes], tables: read };
 }
 
 /** The tables as a schema can hold them. Names that differ only in their case would be the same column. */

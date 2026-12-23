@@ -86,6 +86,20 @@ html:not(.dark) .theme-button svg:last-child {
     display: inline-grid;
   }
 }
+/* Russian and Ukrainian have the longest words here, so their pages fold on wider windows too. The design button stays in the bar. */
+@media (max-width: 1279px) {
+  .site-head:is(:lang(ru), :lang(uk)) .site-pages {
+    display: none;
+  }
+  .site-head:is(:lang(ru), :lang(uk)) .pages-button {
+    display: inline-grid;
+  }
+}
+@media (min-width: 861px) {
+  .flyout .ld-design-row {
+    display: none;
+  }
+}
 @media (max-width: 420px) {
   .site-head {
     padding-inline: 12px 6px;

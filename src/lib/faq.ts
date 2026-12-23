@@ -39,7 +39,7 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
     answers: [
       {
         q: "Can SeedMill read a schema I already have?",
-        a: "Yes. Paste a CREATE TABLE script, a Prisma model, a TypeScript type, or a few rows of CSV or JSON, or drop the file onto the page. SeedMill proposes a field for every column from its type, its rules, its name and its values, and says for each one why. Keys between tables become foreign keys. You can change every choice afterwards."
+        a: "Yes. Paste a CREATE TABLE script, a Prisma model, a TypeScript type, a JSON Schema, or a few rows of CSV or JSON, or drop the file onto the page. SeedMill proposes a field for every column from its type, its rules, its name and its values, and says for each one why. Keys between tables become foreign keys. You can change every choice afterwards."
       },
       {
         q: "How do I link two tables?",

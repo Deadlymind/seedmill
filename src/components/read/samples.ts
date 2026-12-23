@@ -1,7 +1,7 @@
 import type { ReadKind } from "@/lib/seedmill/read";
 
 /** Something to try in each language that can be read. */
-export const SAMPLES: readonly { id: Exclude<ReadKind, "seedmill">; label: string; text: string }[] = [
+export const SAMPLES: readonly { id: Exclude<ReadKind, "jsonschema" | "seedmill">; label: string; text: string }[] = [
   {
     id: "sql",
     label: "SQL",

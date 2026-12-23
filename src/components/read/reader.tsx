@@ -68,7 +68,7 @@ export function Reader({ source, reading, reads, onText, onPick, children }: Pro
             {t("{name} is empty.", { name: isolate(source.file) })}
           </p>
         ) : reading === null ? (
-          <p className="reader-none">Paste a CREATE TABLE script, a Prisma model, a TypeScript type, or a few rows of CSV or JSON. The packets for it appear here.</p>
+          <p className="reader-none">Paste a CREATE TABLE script, a Prisma model, a TypeScript type, a JSON Schema, or a few rows of CSV or JSON. The packets for it appear here.</p>
         ) : "wrong" in reading ? (
           <p className="reader-none wrong">{reading.wrong}</p>
         ) : (

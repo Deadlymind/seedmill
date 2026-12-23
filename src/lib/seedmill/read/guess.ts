@@ -1,5 +1,6 @@
 import type { Options, Value } from "../types";
 import { type Fact, type FactKind, type FactTable, type ReadColumn, type Said, spoken } from "./facts";
+import { obey } from "./rules";
 
 /** Chooses a field type for a column from what is known about it, and says why. */
 
@@ -270,6 +271,9 @@ function bySample(all: readonly Value[], fact: Fact, named: Omit<Guess, "why"> |
   return { type: "lorem_words", options: { min: 1, max: Math.max(1, Math.round(words * 1.5)) }, why: said("Short texts, all different.") };
 }
 
+/** A date with its time in JSON is written with a T and a time zone. */
+const clockOf = (fact: Fact): Options => (/^date-time\b/.test(fact.declared ?? "") ? { format: ISO } : {});
+
 function byKind(fact: Fact): Guess {
   const why = said("Declared as {type}.", { type: fact.declared ?? fact.kind });
   switch (fact.kind) {
@@ -281,7 +285,7 @@ function byKind(fact: Fact): Guess {
     case "date":
       return { type: "date", why };
     case "datetime":
-      return { type: "datetime", why };
+      return { type: "datetime", options: clockOf(fact), why };
     case "time":
       return { type: "time", why };
     case "uuid":
@@ -315,6 +319,7 @@ function guess(fact: Fact, about: About): Guess {
   }
   const sampled = fact.values && bySample(fact.values, fact, named);
   if (sampled) return sampled;
+  if (fact.field) return { type: fact.field, why: said("Declared as {type}.", { type: fact.declared ?? fact.field }) };
 
   if (/^(id|pk|uid|no|nr|number|lfd nr|row|rowid)$/.test(words) || (fact.primary && /\bid$/.test(words)) || fact.counts) {
     if (fact.kind === "integer" || fact.kind === "number") return { type: "row_number", why: fact.primary ? said("The primary key.") : fact.counts ? said("The database counts it up.") : BY_NAME };
@@ -335,7 +340,7 @@ function guess(fact: Fact, about: About): Guess {
     }
     const tooLong = fact.length !== undefined && ((named.type === "lorem_sentence" && fact.length < 90) || (named.type === "lorem_paragraph" && fact.length < 400));
     if (tooLong) return { type: "lorem_words", options: { min: 1, max: Math.max(1, Math.floor((fact.length ?? 13) / 13)) }, why: said("Short enough for {type}.", { type: fact.declared ?? "" }) };
-    if (named.type === "date" && fact.kind === "datetime") return { type: "datetime", options: { from: `${options.from ?? "2024-01-01"}T00:00`, to: `${options.to ?? "2026-12-31"}T23:59` }, why: BY_NAME };
+    if (named.type === "date" && fact.kind === "datetime") return { type: "datetime", options: { from: `${options.from ?? "2024-01-01"}T00:00`, to: `${options.to ?? "2026-12-31"}T23:59`, ...clockOf(fact) }, why: BY_NAME };
     return { type: named.type, options, why: fact.checked ? said("The name says so, and the definition sets the limits.") : BY_NAME };
   }
   // Names of dates, for columns that say nothing but "text".
@@ -405,10 +410,15 @@ export function untangle(tables: readonly FactTable[]): { tables: FactTable[]; n
 export function guessColumns(table: FactTable): ReadColumn[] {
   const about = { table: spoken(table.name), names: table.facts.map((fact) => fact.name) };
   return table.facts.map((fact) => {
-    const { type, options = {}, why } = guess(fact, about);
+    const first = guess(fact, about);
+    // The values of a key come from another table, and a list holds what is allowed.
+    const { choice, loose } = first.type === "foreign_key" || fact.choices ? { choice: first, loose: false } : obey(fact, first);
+    const { type, options = {} } = choice;
+    const why = choice === first ? first.why : said("Declared as {type}.", { type: fact.declared ?? type });
     const values = fact.values ?? [];
     const gone = values.length ? Math.round((values.filter((value) => value === null).length / values.length) * 100) : 0;
-    const blank = values.length ? Math.min(99, gone) : fact.nullable && fact.kind !== "unknown" && !["row_number", "foreign_key"].includes(type) && fact.declared !== undefined && fact.nullable === true && /\?|null/i.test(fact.declared) ? 10 : 0;
-    return { name: fact.name, type, options, blank, why };
+    const gaps = fact.gaps || (fact.declared !== undefined && /\?|null/i.test(fact.declared));
+    const blank = values.length ? Math.min(99, gone) : fact.nullable && gaps && fact.kind !== "unknown" && !["row_number", "foreign_key"].includes(type) ? 10 : 0;
+    return { name: fact.name, type, options, blank, why, ...(loose ? { loose } : {}) };
   });
 }

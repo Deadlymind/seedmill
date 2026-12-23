@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileSchema } from "../compile";
+import { type CompiledTable, compileSchema } from "../compile";
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, normalizeExportOptions, renderText } from "../formats";
 import { prismaSchema } from "../formats/code";
 import { templateOf } from "../templates";
@@ -180,6 +180,135 @@ enum Role {
     expect(typesOf(result)).toEqual({ id: "row_number", email: "email", role: "custom_list", created_at: "datetime" });
     expect(typesOf(result, 1)).toEqual({ id: "uuid_v4", title: "lorem_words", authorId: "foreign_key" });
     expect(optionsOf(result, "authorId", 1)).toMatchObject({ table: "users", field: "id" });
+  });
+});
+
+describe("JSON Schema", () => {
+  const order = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    title: "Purchase order",
+    type: "object",
+    properties: {
+      code: { type: "string", pattern: "^ORD-\\d{6}$" },
+      quantity: { type: "integer", exclusiveMinimum: 0, maximum: 12 },
+      price: { type: "number", exclusiveMinimum: 0, maximum: 80, multipleOf: 0.01 },
+      rating: { type: "integer", minimum: 5 },
+      status: { enum: ["open", "paid", "sent"] },
+      size: { enum: [36, 38, 40] },
+      contact: { type: "string", format: "email" },
+      placedAt: { type: "string", format: "date-time" },
+      due: { type: "string", format: "date" },
+      note: { type: ["string", "null"], maxLength: 40 },
+      gift: { type: "boolean" },
+      customer: { $ref: "#/$defs/customer" },
+      shipping: { type: "object", properties: { city: { type: "string" }, zip: { type: "string", pattern: "^[0-9]{5}$" } }, required: ["city"] },
+      tags: { type: "array", items: { type: "string" } },
+    },
+    required: ["code", "quantity", "price", "rating", "status", "size", "contact", "placedAt", "due", "gift", "customer", "shipping"],
+    $defs: { customer: { type: "object", properties: { id: { type: "string", format: "uuid" }, name: { type: "string" }, website: { type: "string", format: "uri" } }, required: ["id", "name"] } },
+  };
+
+  type Part = { type?: string | string[]; enum?: unknown[]; pattern?: string; format?: string; minimum?: number; maximum?: number; exclusiveMinimum?: number; multipleOf?: number; minLength?: number; maxLength?: number; properties?: Record<string, Part>; required?: string[] };
+  const FORMATS: Record<string, RegExp> = { email: /^[^@\s]+@[^@\s]+\.[a-z]+$/, uri: /^https?:\/\/\S+$/, uuid: /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, date: /^\d{4}-\d\d-\d\d$/, "date-time": /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/ };
+  /** Holds a value against its schema, by the rules of the standard. */
+  const faults = (value: unknown, part: Part, path: string): string[] => {
+    const types = [part.type ?? []].flat();
+    const type = value === null ? "null" : typeof value === "number" ? (Number.isInteger(value) && !types.includes("number") ? "integer" : "number") : typeof value;
+    const said = (wrong: boolean, what: string) => (wrong ? [`${path} ${what}: ${JSON.stringify(value)}`] : []);
+    if (types.length && !types.includes(type)) return said(true, "type");
+    const out = said(part.enum !== undefined && !part.enum.includes(value), "enum");
+    if (typeof value === "string") out.push(...said(part.pattern !== undefined && !new RegExp(part.pattern).test(value), "pattern"), ...said(part.format !== undefined && !FORMATS[part.format].test(value), "format"), ...said(value.length > (part.maxLength ?? Infinity) || value.length < (part.minLength ?? 0), "length"));
+    if (typeof value === "number") out.push(...said(value < (part.minimum ?? -Infinity) || value > (part.maximum ?? Infinity) || value <= (part.exclusiveMinimum ?? -Infinity), "limit"), ...said(part.multipleOf !== undefined && Math.abs(value / part.multipleOf - Math.round(value / part.multipleOf)) > 1e-6, "step"));
+    if (part.properties && value && typeof value === "object") for (const [key, inner] of Object.entries(part.properties)) {
+      const given = (value as Record<string, unknown>)[key];
+      if (given === undefined) out.push(...said(Boolean(part.required?.includes(key)), `has no ${key}`));
+      else out.push(...faults(given, inner, `${path}.${key}`));
+    }
+    return out;
+  };
+
+  /** The rows of the finished JSON file, with the tick that the note names. */
+  const rowsOf = (table: CompiledTable): Record<string, unknown>[] => JSON.parse(renderText([table], normalizeExportOptions({ ...DEFAULT_EXPORT_OPTIONS, format: "json", json: { ...DEFAULT_EXPORT_OPTIONS.json, omitNull: true } })));
+
+  it("grows rows that the schema itself accepts", () => {
+    const read = readSchema(JSON.stringify(order));
+    expect(read.kind).toBe("jsonschema");
+    expect(read.tables.map((table) => table.name)).toEqual(["Purchase_order", "customer"]);
+    expect(column(read, "customerId")).toMatchObject({ type: "foreign_key", options: { table: "customer", field: "id" } });
+    expect(read.notes.map((note) => note.text)).toEqual(["Lists have no place in a table. Left out: {names}.", expect.stringContaining("tick “Leave blanks out” under File")]);
+    expect(read.notes[0].values).toEqual({ names: "tags" });
+    const { tables, ok } = grows(read);
+    expect(ok).toBe(true);
+    const files = tables.map((table) => rowsOf(table));
+    // The customer became a key, and lists are left out.
+    const properties = Object.fromEntries(Object.entries(order.properties as unknown as Record<string, Part>).filter(([name]) => name !== "customer" && name !== "tags"));
+    const rules: Part = { type: "object", properties, required: order.required.filter((name) => name !== "customer") };
+    const wrong = [
+      ...files[0].flatMap((row) => faults(row, rules, "order")),
+      ...files[1].flatMap((row) => faults(row, order.$defs.customer, "customer")),
+    ];
+    expect(files.map((rows) => rows.length)).toEqual([300, 100]);
+    expect(wrong).toEqual([]);
+    // The checker is worth something: other rows do not pass.
+    expect(faults({ ...files[0][0], quantity: 13, contact: "nobody", code: null, gift: undefined }, rules, "order").map((fault) => fault.split(":")[0])).toEqual(["order.code type", "order.quantity limit", "order.contact format", "order has no gift"]);
+  });
+
+  it("tries a packet out before it is proposed, and names the columns that keep breaking a rule", () => {
+    const properties: Record<string, Part> = {
+      phone: { type: "string", pattern: "^\\+[1-9]\\d{7,14}$" },
+      first_name: { type: "string", pattern: "^[A-Za-z]+$" },
+      postal_code: { type: "string", pattern: "^[0-9]{5}$" },
+      code: { type: "string", minLength: 3, maxLength: 3 },
+      about: { type: "string", minLength: 60 },
+      password: { type: "string", format: "password", minLength: 12, maxLength: 64 },
+      step: { type: "integer", multipleOf: 5, minimum: 10, maximum: 40 },
+      quarter: { type: "number", multipleOf: 0.25 },
+      cents: { type: "number", multipleOf: 0.01 },
+      ready: { enum: [true, false] },
+    };
+    const hard: Record<string, Part> = { pointer: { type: "string", format: "json-pointer" }, ahead: { type: "string", pattern: "^(?!x)[a-z]{30}$" }, short_mail: { type: "string", format: "email", maxLength: 6 } };
+    const read = readSchema(JSON.stringify({ title: "Account", type: "object", properties: { ...properties, ...hard } }));
+    expect(typesOf(read)).toMatchObject({ phone: "regex", first_name: "first_name", postal_code: "postal_code", code: "regex", about: "lorem_paragraph", step: "custom_list", cents: "decimal", ready: "boolean", short_mail: "email" });
+    expect(read.notes).toEqual([{ text: "These columns do not follow every rule of the definition: {names}.", values: { names: "Account.pointer, Account.ahead, Account.short_mail" } }]);
+    const { tables, ok } = grows(read);
+    expect(ok).toBe(true);
+    const wrong = rowsOf(tables[0]).flatMap((row) => faults(row, { type: "object", properties: Object.fromEntries(Object.entries(properties).map(([name, part]) => [name, part.format === "password" ? { ...part, format: undefined } : part])), required: Object.keys(properties) }, "account"));
+    expect(wrong).toEqual([]);
+  });
+
+  it("reads the components of an OpenAPI description, with what one takes from another", () => {
+    const result = readSchema(JSON.stringify({
+      openapi: "3.0.3",
+      paths: {},
+      components: {
+        schemas: {
+          NewPet: { type: "object", required: ["tag"], properties: { tag: { type: "string", nullable: true }, photo: { type: "file" } } },
+          Pet: { allOf: [{ $ref: "#/components/schemas/NewPet" }, { type: "object", required: ["id"], properties: { id: { type: "integer", format: "int64" }, owner: { allOf: [{ $ref: "#/components/schemas/Owner" }], nullable: true } } }] },
+          Pets: { type: "array", items: { $ref: "#/components/schemas/Pet" } },
+          Owner: { type: "object", properties: { id: { type: "integer" } } },
+        },
+      },
+    }));
+    expect(result.tables.map((table) => table.name)).toEqual(["NewPet", "Pet", "Owner"]);
+    expect(typesOf(result, 1)).toEqual({ tag: "lorem_words", photo: "url", id: "row_number", ownerId: "foreign_key" });
+    expect(column(result, "tag").blank).toBe(10);
+    expect(grows(result).ok).toBe(true);
+  });
+
+  it("reads older schemas, lists of rows, and parts that go round in circles", () => {
+    const old = readSchema(JSON.stringify({ $ref: "#/definitions/User", definitions: { User: { type: "object", properties: { age: { type: "integer", minimum: 18, exclusiveMinimum: true, maximum: 99, exclusiveMaximum: true }, plan: { $ref: "#/definitions/Plan" } }, required: ["age"] }, Plan: { type: "string", enum: ["free", "pro"] } } }));
+    expect(old.tables.map((table) => table.name)).toEqual(["User"]);
+    expect(optionsOf(old, "age")).toMatchObject({ min: 19, max: 98 });
+    expect(column(old, "plan")).toMatchObject({ type: "custom_list", options: { values: "free\npro" }, blank: 10 });
+    const list = readSchema(JSON.stringify({ type: "array", items: { type: "object", properties: { at: { type: "string", format: "date" }, value: { type: "number", minimum: -10, maximum: 10 } } } }), "readings");
+    expect(list.tables[0].name).toBe("readings");
+    expect(optionsOf(list, "value")).toMatchObject({ min: -10, max: 10 });
+    const round = readSchema('{"$defs":{"a":{"allOf":[{"$ref":"#/$defs/b"},{"$ref":"#/$defs/b"}]},"b":{"allOf":[{"$ref":"#/$defs/a"},{"$ref":"#/$defs/a"}]}},"type":"object","properties":{"x":{"$ref":"#/$defs/a"},"y":{"$ref":"#/%zz"},"z":{"type":"integer"}}}');
+    expect(Object.keys(typesOf(round))).toEqual(["x", "y", "z"]);
+  });
+
+  it("does not take a sample for a definition because it has properties", () => {
+    for (const sample of [{ id: 5, properties: { active: true, hidden: false } }, { id: 5, properties: {} }, { type: "Feature", properties: { name: "Harbour", height: 12 } }, { id: "17", properties: { email: { value: "a@example.com" } } }, [{ properties: { a: 1 } }, { properties: { a: 2 } }]]) expect(readSchema(JSON.stringify(sample)).kind).toBe("json");
   });
 });
 

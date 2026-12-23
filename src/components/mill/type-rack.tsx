@@ -1,6 +1,7 @@
 "use client";
 import { Search } from "lucide-react";
 import { type KeyboardEvent, useDeferredValue, useMemo, useRef, useState } from "react";
+import { Breaks } from "@/components/breaks";
 import { PacketFace } from "@/components/plants/packet";
 import { t } from "@/i18n";
 import { pickerExample } from "@/lib/examples";
@@ -111,7 +112,7 @@ export function TypeRack({ title, current, onPick, onClose }: Props) {
                 {shelf.types.map((type, place) => (
                   <li key={type.id}>
                     <button type="button" className="types-packet" aria-current={type.id === current ? "true" : undefined} data-first={searching && place === 0 ? "" : undefined} onClick={(event) => pick(event.currentTarget, type.id)}>
-                      <PacketFace type={type.id} name={type.label} sample={pickerExample(type.example)} />
+                      <PacketFace type={type.id} name={type.label} sample={<Breaks text={pickerExample(type.example)} />} />
                     </button>
                   </li>
                 ))}

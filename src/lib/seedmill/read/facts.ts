@@ -29,6 +29,12 @@ export interface Fact {
   high?: number;
   /** A rule sets the limits, not only the size of the type. */
   checked?: boolean;
+  /** The definition names a kind of text that has a packet of its own, such as an email address. */
+  field?: string;
+  /** What the definition asks of every value beyond its kind. "unknown" is a rule that this app cannot check. */
+  rules?: { pattern?: string; shortest?: number; longest?: number; step?: number; unknown?: boolean };
+  /** The definition says in so many words that the value may be missing. */
+  gaps?: boolean;
   /** `column` is empty when only the table was named. */
   references?: { table: string; column: string };
   /** Values from a sample. */
@@ -48,6 +54,8 @@ export interface ReadColumn {
   options: Options;
   blank: number;
   why: Said;
+  /** Not every value keeps the rules of the definition. */
+  loose?: boolean;
 }
 
 export interface ReadTable {
