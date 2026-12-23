@@ -306,3 +306,16 @@ test("the last letters before the button is pressed are not lost", async ({ page
   await expect(tableName(page)).toHaveValue("harvest_2027");
   expect(faults).toEqual([]);
 });
+
+test("the classic design counts rows the way people write them", async ({ page }) => {
+  const faults = listen(page);
+  await open(page, "/generator/", "classic");
+  // "1.500" used to be one row, and "2,000" was ignored.
+  for (const [typed, used] of [["1.500", "1500"], ["2,000", "2000"], ["1 250", "1250"]]) {
+    await type(page, rows(page), typed);
+    await expect(rows(page), typed).toHaveValue(used);
+  }
+  const { bytes } = await harvest(page);
+  expect(bytes.toString("utf8").trim().split("\n").length).toBeGreaterThan(1250);
+  expect(faults).toEqual([]);
+});
