@@ -12,9 +12,15 @@ type Props = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type"> &
   integer?: boolean;
 };
 
+/** Digits in groups of three, as in "1.500", "1,500" and "1 500". */
+const GROUPED = /^-?[1-9]\d{0,2}([.,'’\s\u00a0\u202f])\d{3}(?:\1\d{3})*$/;
+
 const parse = (text: string, integer: boolean): number | null => {
-  if (text.trim() === "") return null;
-  const n = Number(text);
+  const typed = text.trim();
+  if (typed === "") return null;
+  const grouped = GROUPED.test(typed);
+  // Where only whole numbers fit, "1.500" is one and a half thousand. Elsewhere "9,99" has decimals, and "1,500" could be both.
+  const n = Number(grouped && integer ? typed.replace(/[^\d-]/g, "") : grouped ? typed : typed.replace(/^(-?\d*),(\d+)$/, "$1.$2"));
   if (!Number.isFinite(n)) return null;
   return integer ? Math.trunc(n) : n;
 };
