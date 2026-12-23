@@ -964,6 +964,11 @@
   .rack-index {
     flex-wrap: wrap;
   }
+  /* The sentence is longer in most languages: it takes a second line beside the arrows. */
+  .rack-index p {
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
   .rack-shelves {
     order: 3;
     width: calc(100% + var(--side));
