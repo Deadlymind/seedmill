@@ -160,3 +160,13 @@
     font-family: var(--font-heading);
   }
 }
+
+/* The sample table on the home page scrolls sideways in every language, as in English: names, amounts and headings stay on one line. */
+html:not([lang="en"]) table.no-ligatures :is(th, td, th button, td bdi) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+html:not([lang="en"]) table.no-ligatures th > button {
+  min-width: max-content;
+}
