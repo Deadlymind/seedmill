@@ -20,7 +20,7 @@ Free, without an account, and everything happens in your browser: no schema and 
 
 **From a schema you already have**
 
-- Paste a `CREATE TABLE` script, a Prisma schema, TypeScript types or a JSON Schema, or the first rows of a CSV or JSON file. SeedMill picks a kind for every column, says why, and tells you what it left out.
+- Paste a `CREATE TABLE` script, a Prisma schema, TypeScript types or a JSON Schema, or the first rows of a CSV or JSON file. SeedMill picks a kind for every column, says why, and tells you what it left out. Each choice is tried out against the lengths, limits and patterns in the definition, and a column that cannot follow them is named.
 - Four ready gardens (a shop, a school, a clinic, weather stations) and seven single beds to start from.
 
 **Weeds, if you want them**

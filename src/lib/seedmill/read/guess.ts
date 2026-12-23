@@ -1,3 +1,4 @@
+import { defaultOptions } from "../fields";
 import type { Options, Value } from "../types";
 import { type Fact, type FactKind, type FactTable, type ReadColumn, type Said, spoken } from "./facts";
 import { obey } from "./rules";
@@ -13,7 +14,7 @@ interface Guess {
 interface About {
   /** The table in lower-case words. */
   table: string;
-  names: readonly string[];
+  facts: readonly Fact[];
 }
 
 const said = (text: string, values?: Said["values"]): Said => ({ text, values });
@@ -26,6 +27,8 @@ const FIRMS = /\b(compan(y|ies)|organi[sz]ations?|suppliers?|vendors?|firms?|bra
 
 /** A type with its settings, and the empty settings. */
 const take = (type: string, options?: Options): Omit<Guess, "why"> => ({ type, options });
+/** Whether some rows of a definition are to be blank. */
+const gapsIn = (fact: Fact): boolean => fact.nullable && fact.kind !== "unknown" && (fact.gaps ?? (fact.declared !== undefined && /\?|null/i.test(fact.declared)));
 const NONE: Options = {};
 
 /** What a name usually holds. The first match counts, so special cases stand before general ones. */
@@ -55,14 +58,16 @@ const NAMES: [RegExp, (fact: Fact, about: About) => Omit<Guess, "why"> | null][]
   [/\b(birth ?(date|day)|date of birth|dob|geburtsdatum|geburtstag|fecha nacimiento)$/, () => ({ type: "date", options: { from: "1945-01-01", to: "2008-12-31" } })],
   [/\b(colou?r|farbe|couleur)$/, () => ({ type: "color", options: { format: "name" } })],
   [/\b(currency|wahrung|devise|moneda)( ?code)?$/, () => ({ type: "custom_list", options: { values: "USD | 5\nEUR | 4\nGBP | 2\nJPY" } })],
-  [/\b(gender|sex|geschlecht)$/, () => ({ type: "custom_list", options: { values: "female | 49\nmale | 49\nnon-binary | 2" } })],
+  [/\b(gender|sex|geschlecht)$/, (fact) => ({ type: "custom_list", options: { values: (fact.length ?? 99) < 6 ? "F | 49\nM | 49\nX | 2" : "female | 49\nmale | 49\nnon-binary | 2" } })],
   [/\b(lang|language|sprache|langue|idioma)( ?code)?$/, () => ({ type: "custom_list", options: { values: "en | 5\nde | 2\nfr | 2\nes | 2" } })],
   [/\blocale$/, () => ({ type: "custom_list", options: { values: "en-US | 5\nen-GB | 2\nde-DE | 2\nfr-FR | 2" } })],
   [/\b(time ?zone|tz)$/, () => ({ type: "custom_list", options: { values: "UTC\nEurope/Berlin\nAmerica/New_York\nAsia/Tokyo" } })],
   [/\bpriority$/, () => ({ type: "custom_list", options: { values: "low | 3\nmedium | 5\nhigh | 2" } })],
   [/\b(plan|tier|subscription)$/, () => ({ type: "custom_list", options: { values: "free | 6\npro | 3\nteam | 1" } })],
   [/\brole$/, () => ({ type: "custom_list", options: { values: "member | 8\neditor | 2\nadmin | 1" } })],
-  [/\b(status|state|stage|phase)$/, () => ({ type: "custom_list", options: { values: "active | 6\npending | 3\nclosed | 1" } })],
+  // A state beside a town or a ZIP code is a place.
+  [/\bstate$/, (fact, { facts }) => (fact.length !== undefined && fact.length <= 3 ? take("region", { format: "code" }) : facts.some((other) => /\b(city|town|zip|postal|post ?code)\b/.test(spoken(other.name))) ? take("region") : take("custom_list", { values: "active | 6\npending | 3\nclosed | 1" }))],
+  [/\b(status|stage|phase)$/, () => ({ type: "custom_list", options: { values: "active | 6\npending | 3\nclosed | 1" } })],
   [/\b(department|abteilung|dept)$/, () => ({ type: "custom_list", options: { values: "Engineering | 4\nSales | 3\nSupport | 3\nFinance | 1" } })],
   [/\b(size|grosse)$/, () => ({ type: "custom_list", options: { values: "S\nM | 2\nL | 2\nXL" } })],
   [/\b(rating|stars)$/, (fact) => ({ type: fact.kind === "integer" ? "integer" : "decimal", options: { min: 1, max: 5, ...(fact.kind === "integer" ? {} : { decimals: 1 }) } })],
@@ -76,8 +81,9 @@ const NAMES: [RegExp, (fact: Fact, about: About) => Omit<Guess, "why"> | null][]
   [/\btemp(erature)?( c| celsius)?$/, () => ({ type: "decimal", options: { min: -10, max: 40, decimals: 1, distribution: "normal", mean: 18, stddev: 6 } })],
   [/\b(sku|code|reference|ref|serial( ?(number|no))?|barcode|tracking( ?(number|no))?|coupon|voucher)$/, () => ({ type: "regex", options: { pattern: "[A-Z]{3}-\\d{5}" } })],
   [/\b(token|hash|secret|checksum|digest|signature|sha ?\d*|md5|password|api ?key|fingerprint)$/, (fact) => ({ type: "hex", options: { length: Math.min(fact.length ?? 32, 64) } })],
-  [/\bslug$/, (_, { names }) => {
-    const from = names.find((name) => /\b(title|name|headline)$/.test(spoken(name)));
+  [/\bslug$/, (fact, { facts }) => {
+    // It is made from the title. Where the title is blank there would be none.
+    const from = facts.find((other) => /\b(title|name|headline)$/.test(spoken(other.name)) && (gapsIn(fact) || !gapsIn(other)))?.name;
     return from ? take("formula", { formula: `slug(${/^[A-Za-z_][\w.]*$/.test(from) ? from : `[${from}]`})`, result: "string" }) : take("regex", { pattern: "[a-z]{4,8}-[a-z]{4,9}" });
   }],
   [/\b(product|item|artikel|produit|producto)( ?name)?$/, () => ({ type: "product_name" })],
@@ -108,12 +114,14 @@ const round = (value: number, digits: number): number => Number(value.toFixed(Ma
 /** Numbers of a definition: the limits it names, or else what is usual. */
 function numberFrom(fact: Fact): Guess {
   const why = fact.checked ? said("The definition sets the limits.") : said("Declared as {type}.", { type: fact.declared ?? "number" });
+  // With nothing but a highest value, and that below zero, the others lie below it.
+  const least = fact.low ?? (fact.high !== undefined && fact.high <= 0 ? round(fact.high - 100, 10) : 0);
   if (fact.kind === "integer") {
-    const low = fact.low ?? 0;
+    const low = least;
     return { type: "integer", options: { min: Math.ceil(low), max: Math.floor(Math.max(low, Math.min(fact.high ?? Infinity, fact.checked && fact.high !== undefined ? fact.high : Math.max(1000, low + 1000)))) }, why };
   }
   const decimals = fact.decimals ?? 2;
-  const low = fact.low ?? 0;
+  const low = least;
   return { type: "decimal", options: { min: low, max: Math.max(low, Math.min(fact.high ?? Infinity, fact.checked && fact.high !== undefined ? fact.high : Math.max(100, low + 100))), decimals: Math.min(10, decimals) }, why };
 }
 
@@ -299,8 +307,7 @@ function byKind(fact: Fact): Guess {
     case "json":
       return { type: "template", options: { template: "{}" }, why: said("{type} holds more than one value, so this is an empty one.", { type: fact.declared ?? "JSON" }) };
     default:
-      // A short column cannot take three words.
-      return { type: "lorem_words", options: fact.length !== undefined && fact.length < 40 ? { min: 1, max: Math.max(1, Math.floor(fact.length / 13)) } : {}, why: fact.declared ? why : said("Nothing says what belongs here.") };
+      return { type: "lorem_words", why: fact.declared ? why : said("Nothing says what belongs here.") };
   }
 }
 
@@ -315,6 +322,8 @@ function guess(fact: Fact, about: About): Guess {
   const named = rule?.[1](fact, about) ?? null;
   if (fact.choices?.length) {
     const numeric = fact.kind === "number";
+    // A list of nothing but digits becomes numbers. Texts that look like numbers stay texts this way.
+    if (fact.kind === "string" && fact.choices.every((choice) => /^-?[\d.]+$/.test(choice))) return { type: "regex", options: { pattern: `(${fact.choices.map((choice) => choice.replace(/\./g, "\\.")).join("|")})` }, why: said("Only these values are allowed.") };
     return { type: "custom_list", options: { values: fact.choices.map((choice) => (choice.includes("|") ? `${choice} | 1` : choice)).join("\n") }, why: said(numeric ? "Only these numbers are allowed." : "Only these values are allowed.") };
   }
   const sampled = fact.values && bySample(fact.values, fact, named);
@@ -323,7 +332,7 @@ function guess(fact: Fact, about: About): Guess {
 
   if (/^(id|pk|uid|no|nr|number|lfd nr|row|rowid)$/.test(words) || (fact.primary && /\bid$/.test(words)) || fact.counts) {
     if (fact.kind === "integer" || fact.kind === "number") return { type: "row_number", why: fact.primary ? said("The primary key.") : fact.counts ? said("The database counts it up.") : BY_NAME };
-    if (/^(id|uid)$/.test(words) || fact.primary) {
+    if ((/^(id|uid)$/.test(words) || fact.primary) && ["string", "uuid", "unknown"].includes(fact.kind)) {
       if (fact.kind === "unknown") return { type: "row_number", why: fact.primary ? said("The primary key.") : BY_NAME };
       if (fact.length !== undefined && fact.length < 32) return { type: "auto_increment", options: { start: 1, prefix: `${(about.table[0] ?? "a").toUpperCase()}-`, pad: Math.max(1, Math.min(6, fact.length - 2)) }, why: said("The primary key.") };
       return { type: "uuid_v4", why: fact.primary ? said("The primary key.") : BY_NAME };
@@ -337,9 +346,10 @@ function guess(fact: Fact, about: About): Guess {
       if (fact.low !== undefined) options.min = named.type === "currency" ? Math.max(0, fact.low) : fact.low;
       if (fact.high !== undefined) options.max = fact.checked ? fact.high : Math.min(Number(options.max ?? (named.type === "currency" ? 500 : 100)), fact.high);
       if (Number(options.max) < Number(options.min)) options.max = fact.high ?? Number(options.min) + 100;
+      // Rounded to its places, 99.9999 would be 100.
+      const places = 10 ** Number(defaultOptions(named.type).decimals ?? (named.type === "integer" ? 0 : 2));
+      if (options.max !== undefined) options.max = Math.floor(Number(options.max) * places + 1e-6) / places;
     }
-    const tooLong = fact.length !== undefined && ((named.type === "lorem_sentence" && fact.length < 90) || (named.type === "lorem_paragraph" && fact.length < 400));
-    if (tooLong) return { type: "lorem_words", options: { min: 1, max: Math.max(1, Math.floor((fact.length ?? 13) / 13)) }, why: said("Short enough for {type}.", { type: fact.declared ?? "" }) };
     if (named.type === "date" && fact.kind === "datetime") return { type: "datetime", options: { from: `${options.from ?? "2024-01-01"}T00:00`, to: `${options.to ?? "2026-12-31"}T23:59`, ...clockOf(fact) }, why: BY_NAME };
     return { type: named.type, options, why: fact.checked ? said("The name says so, and the definition sets the limits.") : BY_NAME };
   }
@@ -347,7 +357,7 @@ function guess(fact: Fact, about: About): Guess {
   if (fact.kind === "string" || fact.kind === "unknown") {
     if (/\b(created|updated|modified|deleted|published|registered|logged in|expires?|started|ended|finished|scheduled|sent|received|ordered|shipped|paid) at$|\b(timestamp|datetime|zeitstempel)$|\blast (login|seen|visit)$/.test(words)) return { type: "datetime", options: { format: ISO }, why: BY_NAME };
     if (/\b(date|datum|fecha|day|due|deadline)$|\b(created|updated|published|hired|added|due|valid|started|ended) on$/.test(words)) return { type: "date", why: BY_NAME };
-    if (/^(is|has|can|was|should) /.test(words)) return { type: "boolean", why: BY_NAME };
+    if (/^(is|has|can|was|should) /.test(words)) return fact.kind === "unknown" ? { type: "boolean", why: BY_NAME } : { type: "custom_list", options: { values: (fact.length ?? 99) < 3 ? "Y\nN" : "yes\nno" }, why: BY_NAME };
     if (/\btime$/.test(words)) return { type: "time", why: BY_NAME };
   }
   if ((fact.kind === "integer" || fact.kind === "unknown") && /\b(count|views|clicks|visits|likes|orders|points|score|number|total)$/.test(words)) return { type: "integer", options: { min: Math.max(0, fact.low ?? 0), max: Math.min(fact.high ?? Infinity, 10000) }, why: BY_NAME };
@@ -408,17 +418,16 @@ export function untangle(tables: readonly FactTable[]): { tables: FactTable[]; n
 }
 
 export function guessColumns(table: FactTable): ReadColumn[] {
-  const about = { table: spoken(table.name), names: table.facts.map((fact) => fact.name) };
+  const about = { table: spoken(table.name), facts: table.facts };
   return table.facts.map((fact) => {
     const first = guess(fact, about);
     // The values of a key come from another table, and a list holds what is allowed.
-    const { choice, loose } = first.type === "foreign_key" || fact.choices ? { choice: first, loose: false } : obey(fact, first);
+    const { choice, loose } = first.type === "foreign_key" || fact.choices ? { choice: first, loose: false } : obey(fact, first, byKind(fact));
     const { type, options = {} } = choice;
-    const why = choice === first ? first.why : said("Declared as {type}.", { type: fact.declared ?? type });
+    const why = choice === first ? first.why : said(fact.kind === "string" && !fact.rules ? "Short enough for {type}." : "Declared as {type}.", { type: fact.declared ?? type });
     const values = fact.values ?? [];
     const gone = values.length ? Math.round((values.filter((value) => value === null).length / values.length) * 100) : 0;
-    const gaps = fact.gaps || (fact.declared !== undefined && /\?|null/i.test(fact.declared));
-    const blank = values.length ? Math.min(99, gone) : fact.nullable && gaps && fact.kind !== "unknown" && !["row_number", "foreign_key"].includes(type) ? 10 : 0;
+    const blank = values.length ? Math.min(99, gone) : gapsIn(fact) && !["row_number", "foreign_key"].includes(type) ? 10 : 0;
     return { name: fact.name, type, options, blank, why, ...(loose ? { loose } : {}) };
   });
 }

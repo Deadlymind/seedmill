@@ -130,11 +130,15 @@ function readCheck(tokens: readonly Token[], fact: Fact): void {
     fact.choices ??= [...new Set(texts)];
     return;
   }
+  // The type may hold less than the rule allows: NUMERIC(4,2) ends at 99.99, whatever the rule says about 100.
+  const top = fact.high ?? Number.POSITIVE_INFINITY;
+  const from = (low: number) => (fact.low = Math.max(low, -top));
+  const upTo = (high: number) => (fact.high = Math.min(high, top));
   for (let i = 0; i < tokens.length; i++) {
     const { t, v } = tokens[i];
     // pg_dump writes (price >= (0)::numeric), so brackets and signs can stand before the number.
-    const number = (from: number): number => {
-      let k = from;
+    const number = (start: number): number => {
+      let k = start;
       let sign = 1;
       for (; tokens[k]?.t === "sign" && "=(-".includes(tokens[k].v); k++) if (tokens[k].v === "-") sign = -1;
       return tokens[k]?.t === "number" ? sign * Number(tokens[k].v) : NaN;
@@ -143,16 +147,16 @@ function readCheck(tokens: readonly Token[], fact: Fact): void {
       const low = number(i + 1);
       const and = tokens.findIndex((token, k) => k > i && token.t === "word" && token.v.toUpperCase() === "AND");
       const high = and < 0 ? NaN : number(and + 1);
-      if (!Number.isNaN(low)) fact.low = low;
-      if (!Number.isNaN(high)) fact.high = high;
+      if (!Number.isNaN(low)) from(low);
+      if (!Number.isNaN(high)) upTo(high);
       fact.checked = true;
     } else if (t === "sign" && (v === ">" || v === "<") && tokens[i + 1]?.v !== ">") {
       const limit = number(i + 1);
       if (Number.isNaN(limit)) continue;
       const including = tokens[i + 1]?.v === "=";
       const step = including ? 0 : fact.kind === "integer" ? 1 : 0.01;
-      if (v === ">") fact.low = limit + step;
-      else fact.high = limit - step;
+      if (v === ">") from(limit + step);
+      else upTo(limit - step);
       fact.checked = true;
     }
   }

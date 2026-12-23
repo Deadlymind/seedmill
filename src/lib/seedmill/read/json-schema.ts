@@ -29,9 +29,9 @@ export function isJsonSchema(json: unknown): json is Json {
 
 /** Kinds of text that have a packet of their own. */
 const FIELDS: Record<string, string> = { email: "email", "idn-email": "email", uri: "url", url: "url", "uri-reference": "url", iri: "url", ipv6: "ipv6" };
-const KINDS: Record<string, FactKind> = { date: "date", "date-time": "datetime", time: "time", uuid: "uuid", ipv4: "ip", mac: "mac", byte: "hex", binary: "hex" };
+const KINDS: Record<string, FactKind> = { date: "date", "date-time": "datetime", uuid: "uuid", ipv4: "ip", mac: "mac", byte: "hex", binary: "hex" };
 /** Kinds of text that a pattern describes. */
-const PATTERNS: Record<string, string> = { hostname: "^[a-z]{4,9}\\.example\\.(com|net|org)$", "idn-hostname": "^[a-z]{4,9}\\.example\\.(com|net|org)$", duration: "^PT([1-9]|[1-5][0-9])M$" };
+const PATTERNS: Record<string, string> = { hostname: "^[a-z]{4,9}\\.example\\.(com|net|org)$", "idn-hostname": "^[a-z]{4,9}\\.example\\.(com|net|org)$", duration: "^PT([1-9]|[1-5][0-9])M$", time: "^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$" };
 /** They say how a value is shown or stored, not what it looks like. */
 const NO_RULE = ["", "password", "int32", "int64", "float", "double", "char", "string", "text", "textarea"];
 
@@ -43,7 +43,7 @@ function rulesOf(one: Json, type: string, format: string): Fact["rules"] {
   const shortest = numberOf(one.minLength);
   const rules: Fact["rules"] =
     type === "string"
-      ? { pattern: textOf(one.pattern) || PATTERNS[format], shortest: shortest !== undefined && shortest > 1 ? shortest : undefined, longest: numberOf(one.maxLength), unknown: ![FIELDS, KINDS, PATTERNS].some((known) => Object.hasOwn(known, format)) && !NO_RULE.includes(format) }
+      ? { pattern: textOf(one.pattern) || PATTERNS[format], shortest: shortest !== undefined && shortest > 1 ? shortest : undefined, unknown: ![FIELDS, KINDS, PATTERNS].some((known) => Object.hasOwn(known, format)) && !NO_RULE.includes(format) }
       : { step: step !== undefined && step > 0 ? step : undefined };
   return Object.values(rules).some(Boolean) ? rules : undefined;
 }
@@ -65,7 +65,9 @@ function limitsOf(one: Json, whole: boolean): Pick<Fact, "low" | "high" | "check
 
 export function readJsonSchema(root: Json, name: string): { tables: FactTable[]; notes: Said[] } {
   const left = new Set<string>();
+  // Columns whose key may be missing, and columns that must be there but may be null: one file cannot do without the key and with it.
   let absent = false;
+  const nullable: Fact[] = [];
   // Parts that refer to each other many times over would keep this going for ever.
   let steps = 0;
 
@@ -123,34 +125,45 @@ export function readJsonSchema(root: Json, name: string): { tables: FactTable[];
       left.add(path);
       return [];
     }
-    if (type === "object" && isObject(full.properties) && depth < 4) return readObject(full, `${path}.`, optional || none, depth + 1);
+    // An object inside of the row is always there. Half of one, without a key that it needs, would break the schema.
+    if (type === "object" && isObject(full.properties) && depth < 4) {
+      const inner = readObject(full, `${path}.`, depth + 1);
+      // With every key blank in the same row it would be gone after all, so the first one never is.
+      if (inner.length && inner.every((fact) => fact.gaps)) inner[0].gaps = false;
+      return inner;
+    }
     const format = textOf(full.format).toLowerCase();
     const length = type === "string" ? numberOf(full.maxLength) : undefined;
     const rules = rulesOf(full, type, format);
     const said = [`${(type === "string" && format) || type || "any"}${none ? " | null" : ""}`, rules?.shortest ? `minLength ${rules.shortest}` : "", length === undefined ? "" : `maxLength ${length}`, rules?.step ? `multipleOf ${rules.step}` : "", type === "string" && textOf(full.pattern) ? `pattern ${textOf(full.pattern)}` : ""];
     const base = { name: path, nullable: optional || none, gaps: optional || none, declared: said.filter(Boolean).join(", "), rules };
+    const only = (fact: Fact): Fact[] => {
+      if (none && !optional) nullable.push(fact);
+      return [fact];
+    };
     if (optional && !none) absent = true;
-    if (allowed.length) return [{ ...base, kind: type === "string" ? "string" : "number", choices: allowed }];
+    if (allowed.length) return only({ ...base, kind: type === "string" ? "string" : "number", choices: allowed });
     // One of true and false, written as a list.
-    if (values.some((value) => typeof value === "boolean")) return [{ ...base, kind: "boolean", declared: values.join(", "), rules: values.filter((value) => typeof value === "boolean").length === 1 ? { unknown: true } : undefined }];
+    if (values.some((value) => typeof value === "boolean")) return only({ ...base, kind: "boolean", declared: values.join(", "), rules: values.filter((value) => typeof value === "boolean").length === 1 ? { unknown: true } : undefined });
     switch (type) {
       case "integer":
       case "number":
-        return [{ ...base, kind: type, ...limitsOf(full, type === "integer") }];
+        return only({ ...base, kind: type, ...limitsOf(full, type === "integer") });
       case "boolean":
-        return [{ ...base, kind: "boolean" }];
+        return only({ ...base, kind: "boolean" });
       case "string":
-        return [{ ...base, kind: KINDS[format] ?? "string", field: FIELDS[format], length }];
+        return only({ ...base, kind: KINDS[format] ?? "string", field: FIELDS[format], length });
       case "object":
-        return [{ ...base, kind: "json" }];
+        // A cell holds a text, and "{}" as a text is no object.
+        return only({ ...base, kind: "json", rules: { unknown: true } });
       default:
-        return [{ ...base, kind: "unknown" }];
+        return only({ ...base, kind: "unknown" });
     }
   };
 
-  const readObject = (one: Json, before: string, optional: boolean, depth: number): Fact[] => {
+  const readObject = (one: Json, before: string, depth: number): Fact[] => {
     const needed = Array.isArray(one.required) ? one.required : null;
-    return Object.entries(isObject(one.properties) ? one.properties : {}).flatMap(([key, value]) => readProperty(before + key, value, optional || (needed !== null && !needed.includes(key)), depth));
+    return Object.entries(isObject(one.properties) ? one.properties : {}).flatMap(([key, value]) => readProperty(before + key, value, needed !== null && !needed.includes(key), depth));
   };
 
   const main = typesOf(root).includes("array") && isObject(root.items) ? root.items : root;
@@ -163,9 +176,10 @@ export function readJsonSchema(root: Json, name: string): { tables: FactTable[];
   } else if (isObject(whole(main).properties)) found.set(mainName.trim().replace(/\s+/g, "_"), main);
   for (const parts of partsOf(root)) for (const [key, part] of Object.entries(parts)) if (isObject(part) && isObject(whole(part).properties) && !found.has(key)) found.set(key, part);
 
-  const tables = [...found].map(([key, part]) => ({ name: key, facts: readObject(whole(part), "", false, 0), sampled: 0 })).filter((table) => table.facts.length);
+  const tables = [...found].map(([key, part]) => ({ name: key, facts: readObject(whole(part), "", 0), sampled: 0 })).filter((table) => table.facts.length);
   if (!tables.length) throw new ReadError("There is no table with columns in this text.");
   const notes: Said[] = left.size ? [{ text: "Lists have no place in a table. Left out: {names}.", values: { names: [...left].join(", ") } }] : [];
+  if (absent) for (const fact of nullable) fact.gaps = false;
   if (absent) notes.push({ text: "Values that may be missing are blank in some rows. For a JSON file that fits this schema, tick “Leave blanks out” under File." });
   return { tables, notes };
 }

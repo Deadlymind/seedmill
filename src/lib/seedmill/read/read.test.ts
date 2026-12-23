@@ -268,7 +268,7 @@ describe("JSON Schema", () => {
     };
     const hard: Record<string, Part> = { pointer: { type: "string", format: "json-pointer" }, ahead: { type: "string", pattern: "^(?!x)[a-z]{30}$" }, short_mail: { type: "string", format: "email", maxLength: 6 } };
     const read = readSchema(JSON.stringify({ title: "Account", type: "object", properties: { ...properties, ...hard } }));
-    expect(typesOf(read)).toMatchObject({ phone: "regex", first_name: "first_name", postal_code: "postal_code", code: "regex", about: "lorem_paragraph", step: "custom_list", cents: "decimal", ready: "boolean", short_mail: "email" });
+    expect(typesOf(read)).toMatchObject({ phone: "regex", first_name: "first_name", postal_code: "postal_code", code: "regex", about: "lorem_sentence", step: "custom_list", cents: "decimal", ready: "boolean", short_mail: "email" });
     expect(read.notes).toEqual([{ text: "These columns do not follow every rule of the definition: {names}.", values: { names: "Account.pointer, Account.ahead, Account.short_mail" } }]);
     const { tables, ok } = grows(read);
     expect(ok).toBe(true);
@@ -282,7 +282,7 @@ describe("JSON Schema", () => {
       paths: {},
       components: {
         schemas: {
-          NewPet: { type: "object", required: ["tag"], properties: { tag: { type: "string", nullable: true }, photo: { type: "file" } } },
+          NewPet: { type: "object", required: ["tag"], properties: { tag: { type: "string", nullable: true }, photo: { type: "file" }, nick: { type: "string" } } },
           Pet: { allOf: [{ $ref: "#/components/schemas/NewPet" }, { type: "object", required: ["id"], properties: { id: { type: "integer", format: "int64" }, owner: { allOf: [{ $ref: "#/components/schemas/Owner" }], nullable: true } } }] },
           Pets: { type: "array", items: { $ref: "#/components/schemas/Pet" } },
           Owner: { type: "object", properties: { id: { type: "integer" } } },
@@ -290,8 +290,9 @@ describe("JSON Schema", () => {
       },
     }));
     expect(result.tables.map((table) => table.name)).toEqual(["NewPet", "Pet", "Owner"]);
-    expect(typesOf(result, 1)).toEqual({ tag: "lorem_words", photo: "url", id: "row_number", ownerId: "foreign_key" });
-    expect(column(result, "tag").blank).toBe(10);
+    expect(typesOf(result, 1)).toEqual({ tag: "lorem_words", photo: "url", nick: "lorem_words", id: "row_number", ownerId: "foreign_key" });
+    // The nick may be missing, and "Leave blanks out" does that. The tag may be null but has to be there, so it is never blank.
+    expect([column(result, "nick").blank, column(result, "tag").blank]).toEqual([10, 0]);
     expect(grows(result).ok).toBe(true);
   });
 
@@ -309,6 +310,53 @@ describe("JSON Schema", () => {
 
   it("does not take a sample for a definition because it has properties", () => {
     for (const sample of [{ id: 5, properties: { active: true, hidden: false } }, { id: 5, properties: {} }, { type: "Feature", properties: { name: "Harbour", height: 12 } }, { id: "17", properties: { email: { value: "a@example.com" } } }, [{ properties: { a: 1 } }, { properties: { a: 2 } }]]) expect(readSchema(JSON.stringify(sample)).kind).toBe("json");
+  });
+});
+
+describe("what a column can hold", () => {
+  it("never grows a text that is too long, a number that is too large, or one that a rule forbids", () => {
+    const lengths = [1, 2, 3, 5, 8, 10, 12, 15, 20, 30, 50, 80, 120, 200, 255, 500];
+    const names = ["code", "note", "title", "email", "phone", "body", "full_name", "status", "gender", "state", "country", "sku", "username", "company", "is_admin", "slug", "city", "token", "website", "file_name"];
+    const texts = names.flatMap((name) => lengths.map((length) => ({ name, length })));
+    for (const { name, length } of texts) {
+      const read = readSchema(`CREATE TABLE things (${name} VARCHAR(${length}) NOT NULL);`);
+      expect(read.notes, `${name} ${length}`).toEqual([]);
+      read.tables[0].rows = 10_000_000;
+      const [table] = grows(read).tables;
+      // Also at the end of the longest table, where the number of the row has eight digits.
+      const long = Array.from({ length: 400 }, (_, i) => String(table.cell(i % 2 ? i : 10_000_000 - i - 1, 0))).filter((text) => text.length > length || !text);
+      expect(long, `${name} ${length}`).toEqual([]);
+    }
+    const numbers: [string, (value: number) => boolean][] = [
+      ["discount NUMERIC(4,2) CHECK (discount BETWEEN 0 AND 100)", (n) => n >= 0 && n <= 99.99],
+      ["percent NUMERIC(6,4)", (n) => Math.abs(n) < 100],
+      ["price NUMERIC(10,2) CHECK (price > 1000)", (n) => n > 1000],
+      ["temperature SMALLINT CHECK (temperature <= -5)", (n) => n <= -5 && n >= -32768 && Number.isInteger(n)],
+      ["latitude NUMERIC(8,4) CHECK (latitude BETWEEN 47.2 AND 55.1)", (n) => n >= 47.2 && n <= 55.1 && Number(n.toFixed(4)) === n],
+      ["age TINYINT CHECK (age < 18)", (n) => n < 18 && n >= 0 && Number.isInteger(n)],
+      ["salary NUMERIC(6,2)", (n) => n >= 0 && n <= 9999.99],
+    ];
+    for (const [text, right] of numbers) {
+      const read = readSchema(`CREATE TABLE things (${text});`);
+      expect(read.notes, text).toEqual([]);
+      const [table] = grows(read).tables;
+      expect(Array.from({ length: 500 }, (_, row) => table.cell(row, 0)).filter((value) => typeof value !== "number" || !right(value)), text).toEqual([]);
+    }
+  });
+
+  it("says so when no value can follow the definition", () => {
+    const read = readSchema("CREATE TABLE things (id INTEGER, share NUMERIC(2,1) CHECK (share BETWEEN 20 AND 30));");
+    expect(read.notes).toEqual([{ text: "These columns do not follow every rule of the definition: {names}.", values: { names: "things.share" } }]);
+  });
+
+  it("knows how long the words, sentences and paragraphs of the generator can get", () => {
+    const [table] = compileSchema({ version: 1, seed: "long", locale: "en-US", tables: [{ id: "t", name: "t", rows: 20_000, fields: [["w", "lorem_words", { min: 2, max: 3 }], ["s", "lorem_sentence", { min: 1, max: 2 }], ["p", "lorem_paragraph", { min: 1, max: 1 }]].map(([name, type, options]) => ({ id: String(name), name: String(name), type: String(type), blank: 0, options: options as Options })) }] }).tables;
+    const span = (place: number) => Array.from({ length: 20_000 }, (_, row) => String(table.cell(row, place)).length).reduce(([low, high], n) => [Math.min(low, n), Math.max(high, n)], [Infinity, 0]);
+    for (const [place, low, high] of [[0, 5, 41], [1, 18, 419], [2, 56, 1262]]) {
+      const [shortest, longest] = span(place);
+      expect(shortest).toBeGreaterThanOrEqual(low);
+      expect(longest).toBeLessThanOrEqual(high);
+    }
   });
 });
 
