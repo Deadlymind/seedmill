@@ -135,6 +135,7 @@ export function Rack({ garden, bed, onSow, onPull, onHover }: Props) {
             <li key={type.id} data-shelf={FIRST_OF.get(index)}>
               <button
                 type="button"
+                data-once=""
                 className="packet"
                 aria-pressed={inBed}
                 data-carried={drag?.type === type.id ? "" : undefined}

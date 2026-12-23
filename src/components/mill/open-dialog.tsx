@@ -86,7 +86,7 @@ export function OpenDialog({ onTemplate, onSaved, onPick, onClose }: Props) {
                   </strong>
                   <small translate="no">{t("Saved {date}", { date: new Date(item.savedAt).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" }) })}</small>
                 </button>
-                <button type="button" className="icon-button" aria-label={t("Delete saved schema {name}", { name: isolate(item.name) })} title="Delete" onClick={() => remove(item)}>
+                <button type="button" data-once="" className="icon-button" aria-label={t("Delete saved schema {name}", { name: isolate(item.name) })} title="Delete" onClick={() => remove(item)}>
                   <Trash2 size={19} aria-hidden="true" />
                 </button>
               </li>

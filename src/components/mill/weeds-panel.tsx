@@ -3,6 +3,7 @@ import { Download, Sprout } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { plural, t } from "@/i18n";
 import { formatBytes, formatCount, formatDuration } from "@/lib/format";
+import { useLasting } from "@/lib/hooks";
 import type { CompiledTable, Weed } from "@/lib/seedmill/compile";
 import { changeField, changeTable } from "@/lib/seedmill/edit";
 import { hasWeeds, MAX_DOSE, NO_WEEDS } from "@/lib/seedmill/schema";
@@ -63,6 +64,7 @@ export function WeedsPanel({ schema, table, index, grown, set, onCell }: Props) 
   }, [grown]);
   const total = mine ? WEED_KINDS.reduce((sum, kind) => sum + mine[kind], 0) : null;
   const { state, start, cancel } = useExport();
+  const long = useLasting(state.status === "running");
   const everything = counts?.counts.reduce((sum, one) => sum + WEED_KINDS.reduce((all, kind) => all + one[kind], 0), 0) ?? 0;
   const dose = (next: Partial<WeedDoses>, label?: string) => set(changeTable(schema, table.id, (one) => ({ ...one, weeds: { ...doses, ...next } })), label);
 
@@ -140,16 +142,17 @@ export function WeedsPanel({ schema, table, index, grown, set, onCell }: Props) 
         ) : null}
         {anywhere ? (
           <div className="stack">
-            {state.status === "running" ? (
-              <button type="button" className="btn small" onClick={cancel}>
-                Cancel
-              </button>
-            ) : (
-              <button type="button" className="btn small" onClick={() => void start({ job: { job: "answers", schema }, totalRows: everything, name: "seedmill-weeds.csv" })}>
+            <div className="row">
+              <button type="button" data-once="" className="btn small" aria-disabled={state.status === "running" || undefined} onClick={() => void start({ job: { job: "answers", schema }, totalRows: everything, name: "seedmill-weeds.csv" })}>
                 <Download size={18} aria-hidden="true" />
                 Download the answer key
               </button>
-            )}
+              {long ? (
+                <button type="button" className="btn small" onClick={cancel}>
+                  Cancel
+                </button>
+              ) : null}
+            </div>
             <p className="hint" role="status">
               {state.status === "done" ? t("Downloaded {file}: {rows}, {size}, in {time}.", { file: state.name, rows: plural(state.rows, "{number} weed", "{number} weeds", { number: formatCount(state.rows) }), size: formatBytes(state.bytes), time: formatDuration(state.ms) }) : "A CSV file with every weed of all tables: where it stands and what stood there before."}
             </p>

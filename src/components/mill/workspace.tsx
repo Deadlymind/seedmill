@@ -110,6 +110,11 @@ export function Workspace() {
     set(done.schema);
     choose(table.id, done.field);
   };
+  const move = (id: string, to: number) => {
+    set(moveField(schema, table.id, id, to));
+    // The packet that lies turned round stays the same one. As long as nobody has picked any, it is the second of the table, and that is another one now.
+    if (turned) show(table.id, turned.id);
+  };
   const remove = (id: string) => {
     const at = table.fields.findIndex((one) => one.id === id);
     const next = removeField(schema, table.id, id);
@@ -270,7 +275,7 @@ export function Workspace() {
       onType={() => setFront({ is: "types", change: turned.id })}
       onDuplicate={duplicate}
       onDelete={() => remove(turned.id)}
-      onMove={(to) => set(moveField(schema, table.id, turned.id, to))}
+      onMove={(to) => move(turned.id, to)}
     />
   ) : null;
 
@@ -359,7 +364,7 @@ export function Workspace() {
               cell={cell}
               onCell={pickCell}
               onField={(id) => openPacket(table.id, id)}
-              onMove={(id, to) => set(moveField(schema, table.id, id, to))}
+              onMove={move}
               onAdd={() => setFront({ is: "types" })}
             />
             <CellStrip spec={table} tables={grown.tables} index={index} cell={cell} onCell={pickCell} onFollow={follow} />

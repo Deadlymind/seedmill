@@ -43,6 +43,19 @@ const plant = async (page: Page, id: string): Promise<void> => {
   await page.waitForFunction(() => !window.location.search.includes("template"));
 };
 
+/** Two clicks as a hand makes them: the second one comes when the page has already answered the first. */
+async function twice(page: Page, what: Locator, part = 0.5): Promise<void> {
+  await what.scrollIntoViewIfNeeded();
+  const box = await what.boundingBox();
+  if (!box) throw new Error("There is nothing to click");
+  await page.mouse.move(box.x + box.width * part, box.y + box.height / 2);
+  for (const clickCount of [1, 2]) {
+    await page.mouse.down({ clickCount });
+    await page.mouse.up({ clickCount });
+    await page.waitForTimeout(110);
+  }
+}
+
 /** What the version before this one wrote down, letter by letter. */
 const OLD_WORK = {
   schema: {
@@ -692,6 +705,103 @@ test.describe("generator", () => {
   });
 });
 
+test.describe("a second click", () => {
+  test("on Download makes no second file, and does not stop the one that is being made", async ({ page }) => {
+    const files: string[] = [];
+    page.on("download", (one) => files.push(one.suggestedFilename()));
+    await plant(page, "shop");
+    // Where "Cancel" used to appear: at the end of the button.
+    await twice(page, download(page), 0.85);
+    await expect(page.locator(".bar-size")).toContainText("200 rows");
+    await expect(page.locator(".bar-size")).toContainText("Downloaded customers.csv");
+    await page.waitForTimeout(600);
+    expect(files).toEqual(["customers.csv"]);
+    await page.getByRole("spinbutton", { name: "Rows", exact: true }).fill("400000");
+    await twice(page, download(page), 0.85);
+    await expect(page.locator(".bar-size")).toContainText("Downloaded customers.csv: 400,000 rows", { timeout: 40_000 });
+    await expect.poll(() => files.length).toBe(2);
+  });
+
+  test("deletes and doubles one thing only, and a key that is held down as well", async ({ page }) => {
+    await plant(page, "shop");
+    await expect.poll(() => heads(page)).toEqual(["id", "name", "email", "city", "postal_code", "joined_on"]);
+    const act = (name: string) => side(page).getByRole("button", { name, exact: true });
+    await twice(page, act("Delete"));
+    await expect(toast(page, /Deleted .*name/)).toBeVisible();
+    expect(await heads(page)).toEqual(["id", "email", "city", "postal_code", "joined_on"]);
+    await twice(page, act("Duplicate"));
+    await expect.poll(() => heads(page)).toEqual(["id", "email", "email_2", "city", "postal_code", "joined_on"]);
+    await act("Delete").focus();
+    for (let i = 0; i < 5; i += 1) await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect.poll(() => heads(page)).toEqual(["id", "email", "city", "postal_code", "joined_on"]);
+
+    await twice(page, page.getByRole("button", { name: "Duplicate the table" }));
+    await expect(page.getByRole("group", { name: "Tables" }).getByRole("button")).toHaveCount(6);
+    await twice(page, page.getByRole("button", { name: "Delete table" }));
+    await expect(page.getByRole("group", { name: "Tables" }).getByRole("button")).toHaveCount(5);
+  });
+
+  test("counts where every press counts, and the packet that is moved stays the same", async ({ page }) => {
+    await plant(page, "shop");
+    // Nobody has picked a column yet: the packet that lies turned round is the one of the second column.
+    const right = side(page).getByRole("button", { name: "Move name to the right" });
+    await twice(page, right);
+    await expect.poll(() => heads(page)).toEqual(["id", "email", "city", "name", "postal_code", "joined_on"]);
+    await right.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => heads(page)).toEqual(["id", "email", "city", "postal_code", "name", "joined_on"]);
+    await expect(right).toBeFocused();
+    await twice(page, undo(page));
+    await expect.poll(() => heads(page)).toEqual(["id", "email", "name", "city", "postal_code", "joined_on"]);
+    await expect(side(page).getByLabel("Field name")).toHaveValue("name");
+  });
+
+  test("leaves a menu open", async ({ page }) => {
+    await plant(page, "shop");
+    const opened = page.locator(".flyout, .k-menu").filter({ visible: true });
+    for (const name of ["Change theme", "Send to…"]) {
+      await twice(page, page.getByRole("button", { name, exact: true }));
+      await expect(opened, name).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(opened, name).toHaveCount(0);
+    }
+  });
+
+  test("turns the wheel twice, and leaves a packet in the bed", async ({ page }) => {
+    await open(page, "/");
+    const wheel = page.getByRole("slider", { name: "Rows" });
+    await expect(wheel).toHaveAttribute("aria-valuenow", "1000");
+    await twice(page, page.getByRole("button", { name: "Turn the wheel once" }));
+    await expect(wheel).toHaveAttribute("aria-valuenow", "3000");
+    const last = page.locator(".rack").getByRole("button", { name: /^Last name/ });
+    await twice(page, last);
+    await expect(last).toHaveAttribute("aria-pressed", "true");
+    const pulls = page.getByRole("button", { name: /^Pull out / });
+    await expect(pulls).toHaveCount(6);
+    await twice(page, page.getByRole("button", { name: "Pull out Email" }));
+    await expect(pulls).toHaveCount(5);
+  });
+});
+
+test("the focus stays in the bar while a file is made and after it", async ({ page }) => {
+  await plant(page, "shop");
+  await download(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".bar-size")).toContainText("Downloaded customers.csv");
+  await expect(download(page)).toBeFocused();
+  await page.getByRole("spinbutton", { name: "Rows", exact: true }).fill("5000000");
+  await download(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("progressbar")).toBeVisible();
+  await expect(download(page)).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator(".harvest-bar").getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Export cancelled. Nothing was saved.")).toBeVisible();
+  await expect(download(page)).toBeFocused();
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: sizes.phone, hasTouch: true, isMobile: true });
 
@@ -861,6 +971,7 @@ test.describe("in other languages", () => {
             wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             words: Math.round(box(".bar-size").width),
             below: Math.round(window.innerHeight - box(".bar-do .btn.main").bottom),
+            under: Math.round(window.innerHeight - box(".harvest-bar").bottom),
             rows: [...document.querySelectorAll(".crop [aria-rowindex]")].map((one) => one.getBoundingClientRect()).filter((one) => one.top >= top && one.bottom <= end).length,
           };
         });
@@ -868,7 +979,9 @@ test.describe("in other languages", () => {
         expect(seen.wide, where).toBeLessThanOrEqual(0);
         expect(seen.words, where).toBeGreaterThanOrEqual(115);
         expect(seen.below, where).toBeGreaterThanOrEqual(0);
-        expect(seen.rows, where).toBeGreaterThanOrEqual(3);
+        // The bar ends where the window ends: a strip of the foot of the page below it took two rows from the table.
+        expect(seen.under, where).toBeLessThanOrEqual(1);
+        expect(seen.rows, where).toBeGreaterThanOrEqual(width < 1180 ? 5 : 3);
       }
     }
   });

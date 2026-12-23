@@ -87,11 +87,19 @@ button,
 .btn.main:active:not(:disabled)::before {
   background: color-mix(in srgb, var(--radish-2) 84%, #000000);
 }
-.btn.main:disabled {
+.btn.main:disabled,
+.btn.main[aria-disabled="true"] {
   color: var(--ink);
 }
-.btn.main:disabled::before {
+.btn.main:disabled::before,
+.btn.main[aria-disabled="true"]::before,
+.btn.main[aria-disabled="true"]:hover::before {
   background: var(--sky-2);
+}
+/* While a file is made. Most are ready before the colour would change. */
+.btn.main[aria-disabled="true"],
+.btn.main[aria-disabled="true"]::before {
+  transition: color 0s linear 160ms, background-color 0s linear 160ms;
 }
 .btn.small {
   min-height: 38px;

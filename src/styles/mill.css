@@ -1398,9 +1398,12 @@
 .bar-what .field {
   width: 150px;
 }
-.bar-size,
-.bar-run {
+.bar-size {
   flex: 1 1 120px;
+  min-width: 0;
+}
+.bar-run {
+  flex: 1 1 230px;
   min-width: 0;
 }
 .bar-news {
@@ -1869,6 +1872,12 @@
   .work {
     --above: 280px;
   }
+  .work[data-view="table"] {
+    --above: 226px;
+  }
+  :root:is([lang="ar"], [lang="bn"], [lang="hi"], [lang="ur"]) .work[data-view="table"] {
+    --above: 235px;
+  }
   .work-main {
     height: clamp(360px, calc(100dvh - var(--above) - var(--bar, 121px)), 760px);
   }
@@ -1915,6 +1924,12 @@
   }
 }
 @media (max-width: 860px) {
+  .work[data-view="table"] {
+    --above: 270px;
+  }
+  :root:is([lang="ar"], [lang="bn"], [lang="hi"], [lang="ur"]) .work[data-view="table"] {
+    --above: 279px;
+  }
   .harvest-bar {
     min-height: 0;
     padding-block: 8px 10px;
@@ -1938,6 +1953,12 @@
   }
 }
 @media (max-width: 700px) {
+  .work[data-view="table"] {
+    --above: 277px;
+  }
+  :root:is([lang="ar"], [lang="bn"], [lang="hi"], [lang="ur"]) .work[data-view="table"] {
+    --above: 284px;
+  }
   .bar-long {
     display: none;
   }
@@ -2001,7 +2022,6 @@
     padding: 0;
     font-size: 0;
   }
-  .bar-do:has(progress) .btn,
   .bar-do .btn:only-child {
     width: auto;
     padding-inline: 18px;

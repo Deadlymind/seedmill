@@ -31,6 +31,20 @@ export function useMedia(query: string): boolean {
   );
 }
 
+/** Turns true when something has gone on for a while. What is over sooner needs no news. */
+export function useLasting(on: boolean, ms = 160): boolean {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    const wait = setTimeout(() => setLong(true), ms);
+    return () => {
+      clearTimeout(wait);
+      setLong(false);
+    };
+  }, [on, ms]);
+  return on && long;
+}
+
 export const calm = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Turns true when the element comes near the window. */

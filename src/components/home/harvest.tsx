@@ -148,12 +148,12 @@ export function Harvest({ schema, first, touched }: { schema: SchemaSpec; first:
           </pre>
         )}
         <div className="row">
-          <button type="button" className="btn main" disabled={empty} onClick={() => void start({ job, totalRows: rows, name, next: format === "json" ? ["jsonlens"] : format === "csv" ? ["cleansheet", "chartsnap"] : undefined })}>
+          <button type="button" data-once="" className="btn main" disabled={empty} aria-disabled={busy || undefined} onClick={() => void start({ job, totalRows: rows, name, next: format === "json" ? ["jsonlens"] : format === "csv" ? ["cleansheet", "chartsnap"] : undefined })}>
             <Download size={20} aria-hidden="true" />
             {t(`Download ${formatOf(format).label}`)}
           </button>
           {formatOf(format).binary ? null : (
-            <button type="button" className="btn" disabled={empty} aria-disabled={rows > COPY_ROWS || undefined} onClick={copyAll}>
+            <button type="button" data-once="" className="btn" disabled={empty} aria-disabled={rows > COPY_ROWS || undefined} onClick={copyAll}>
               <ClipboardCopy size={18} aria-hidden="true" />
               Copy
             </button>

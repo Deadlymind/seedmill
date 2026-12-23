@@ -5,6 +5,7 @@ import { plural, t } from "@/i18n";
 import { SendMenu } from "@/kit";
 import { diagnostic } from "@/lib/diagnostic";
 import { formatBytes, formatCount, formatDuration, isolate, rowCount } from "@/lib/format";
+import { useLasting } from "@/lib/hooks";
 import { type ExportOptions, type FormatId, FORMATS } from "@/lib/seedmill/formats/options";
 import { useLocale } from "@/use-locale";
 import type { HarvestPlan } from "./use-harvest";
@@ -26,6 +27,16 @@ export function HarvestBar({ plan, options, many, toDisk, onOptions, onProblem }
   const id = useId();
   const { state, format, size } = plan;
   const running = state.status === "running";
+  // Most files are ready before anybody could read how far they are.
+  const long = useLasting(running);
+  // "Cancel" goes when the file is ready or given up. If the focus was on it, it goes on to the button beside it.
+  const main = useRef<HTMLButtonElement>(null);
+  const onCancel = useRef(false);
+  useEffect(() => {
+    if (long || !onCancel.current) return;
+    onCancel.current = false;
+    main.current?.focus({ preventScroll: true });
+  }, [long]);
   // Messages and, on a phone, the chosen cell stand above the bar, however many lines it has.
   const bar = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -68,7 +79,7 @@ export function HarvestBar({ plan, options, many, toDisk, onOptions, onProblem }
             Show it
           </button>
         </div>
-      ) : running ? (
+      ) : running && long ? (
         <div className="bar-run">
           <progress max={Math.max(1, state.totalRows)} value={state.rowsDone} aria-label={t("Making {name}", { name: state.name })} />
           <span translate="no" className="numbers">
@@ -101,30 +112,37 @@ export function HarvestBar({ plan, options, many, toDisk, onOptions, onProblem }
       )}
 
       <div className="bar-do">
-        {running ? (
-          <button type="button" className="btn" onClick={plan.cancel}>
+        {long ? (
+          <button
+            type="button"
+            className="btn"
+            onFocus={() => {
+              onCancel.current = true;
+            }}
+            onBlur={() => {
+              onCancel.current = false;
+            }}
+            onClick={plan.cancel}
+          >
             <X size={18} aria-hidden="true" />
             Cancel
           </button>
-        ) : (
+        ) : plan.problems ? null : (
+          // With a problem in the way there is only one thing to do, and it needs the room.
           <>
-            {/* With a problem in the way there is only one thing to do, and it needs the room. */}
-            {plan.problems ? null : (
-              <>
-                {/* It can be pressed all the same: a tooltip would never tell a finger why nothing happens. */}
-                <button type="button" className="btn" aria-disabled={plan.noCopy !== null || undefined} title={plan.noCopy ?? undefined} onClick={plan.copyAll}>
-                  <ClipboardCopy size={18} aria-hidden="true" />
-                  Copy
-                </button>
-                <SendMenu className="btn" like={{ name: plan.name, type: format.mime }} make={plan.make} idle={plan.noSend ?? undefined} iconSize={18} />
-              </>
-            )}
-            <button type="button" className="btn main" disabled={plan.problems > 0} onClick={plan.download}>
-              {toDisk ? <HardDriveDownload size={20} aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}
-              <span translate="no">{t(`Download ${format.label}`)}</span>
+            {/* It can be pressed all the same: a tooltip would never tell a finger why nothing happens. */}
+            <button type="button" data-once="" className="btn" aria-disabled={plan.noCopy !== null || undefined} title={plan.noCopy ?? undefined} onClick={plan.copyAll}>
+              <ClipboardCopy size={18} aria-hidden="true" />
+              Copy
             </button>
+            <SendMenu className="btn" like={{ name: plan.name, type: format.mime }} make={plan.make} idle={plan.noSend ?? undefined} iconSize={18} />
           </>
         )}
+        {/* It stays where it is while the file is made. A second click that comes too soon finds nothing else in its place. */}
+        <button ref={main} type="button" data-once="" className="btn main" disabled={plan.problems > 0} aria-disabled={running || undefined} onClick={plan.download}>
+          {toDisk ? <HardDriveDownload size={20} aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}
+          <span translate="no">{t(`Download ${format.label}`)}</span>
+        </button>
       </div>
     </section>
   );

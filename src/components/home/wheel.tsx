@@ -17,6 +17,8 @@ export function Wheel({ rows, bytes, onRows }: { rows: number; bytes: number | n
   const wheel = useRef<HTMLDivElement>(null);
   const hold = useRef<{ angle: number; rows: number } | null>(null);
   const spin = useRef(0);
+  /** Where it stops, while it turns by itself. */
+  const goal = useRef<number | null>(null);
   const latest = useRef({ rows, onRows });
   useEffect(() => {
     latest.current = { rows, onRows };
@@ -27,9 +29,13 @@ export function Wheel({ rows, bytes, onRows }: { rows: number; bytes: number | n
     const box = wheel.current?.getBoundingClientRect();
     return box ? (Math.atan2(event.clientY - box.top - box.height / 2, event.clientX - box.left - box.width / 2) * 180) / Math.PI : 0;
   };
+  const halt = () => {
+    cancelAnimationFrame(spin.current);
+    goal.current = null;
+  };
   const grab = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
-    cancelAnimationFrame(spin.current);
+    halt();
     event.currentTarget.setPointerCapture(event.pointerId);
     hold.current = { angle: angleOf(event), rows };
   };
@@ -53,30 +59,33 @@ export function Wheel({ rows, bytes, onRows }: { rows: number; bytes: number | n
     const step = steps[event.key];
     if (step === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
-    cancelAnimationFrame(spin.current);
+    halt();
     // To the next full hundred, also after somebody has typed a number in between.
     onRows(clamp((step > 0 ? Math.floor((rows + step) / 100) : Math.ceil((rows + step) / 100)) * 100));
   };
 
   const type = (next: number) => {
-    cancelAnimationFrame(spin.current);
+    halt();
     onRows(next);
   };
 
   const turnOnce = () => {
     cancelAnimationFrame(spin.current);
     const from = latest.current.rows;
-    const to = clamp(from + ROWS_PER_TURN);
+    // Pressed again while it still turns, it makes two whole turns.
+    const to = clamp((goal.current ?? from) + ROWS_PER_TURN);
     if (calm()) {
       onRows(to);
       return;
     }
+    goal.current = to;
     const start = performance.now();
     const step = (now: number) => {
       const part = Math.min(1, (now - start) / 1100);
       const eased = part < 0.5 ? 2 * part * part : 1 - (2 - 2 * part) ** 2 / 2;
       latest.current.onRows(part === 1 ? to : Math.round((from + (to - from) * eased) / 10) * 10);
       if (part < 1) spin.current = requestAnimationFrame(step);
+      else goal.current = null;
     };
     spin.current = requestAnimationFrame(step);
   };

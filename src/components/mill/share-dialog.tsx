@@ -80,7 +80,7 @@ export function ShareDialog({ schema, onClose }: { schema: SchemaSpec; onClose: 
         <h3>As a file</h3>
         <div className="share-line">
           <p>A small JSON file with the tables, fields, seed and locale.</p>
-          <button type="button" className="btn" onClick={() => save(new Blob([schemaToJson(schema)], { type: "application/json" }), schemaFile(schema))}>
+          <button type="button" data-once="" className="btn" onClick={() => save(new Blob([schemaToJson(schema)], { type: "application/json" }), schemaFile(schema))}>
             <Download size={18} aria-hidden="true" />
             Download JSON
           </button>

@@ -252,6 +252,8 @@ test("what only the new design can read opens there, whatever the browser rememb
   // Pasted into the address of a classic page that is open already, such a link only changes what stands after the "#".
   await guest.goto(new URL("/generator/?look=classic", address).href);
   await shows(guest, "classic");
+  // Open means started: while the classic generator starts, it takes a link it cannot read out of the address by itself.
+  await expect.poll(() => tables(guest, "classic")).toEqual(["users"]);
   await guest.evaluate((hash) => {
     window.location.hash = hash;
   }, new URL(address).hash);
