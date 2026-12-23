@@ -490,3 +490,8 @@ select.field option {
 .number-note:not(:empty) {
   padding-block-start: 4px;
 }
+
+/* As in English, a bed is at least as wide as its name and its number. */
+html:not([lang="en"]) .plot-name {
+  overflow-wrap: normal;
+}
