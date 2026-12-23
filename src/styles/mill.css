@@ -766,8 +766,9 @@
   border-block-start: 1px solid var(--line);
   background: var(--paper);
 }
-[dir="rtl"] .back-foot > .icon-button svg {
-  scale: -1 1;
+.back-move {
+  display: flex;
+  gap: 4px;
 }
 .back-foot .btn {
   padding-inline: 10px;
@@ -1377,6 +1378,8 @@
   grid-area: bar;
   z-index: 5;
   display: flex;
+  /* Where the words do not fit beside each other, the buttons go to a line of their own. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px 24px;
   min-height: 78px;
@@ -1394,9 +1397,12 @@
   width: 150px;
 }
 .bar-size,
-.bar-run,
+.bar-run {
+  flex: 1 1 150px;
+  min-width: 0;
+}
 .bar-news {
-  flex: 1;
+  flex: 1 1 250px;
   min-width: 0;
 }
 .bar-size p {
@@ -1460,6 +1466,7 @@
   align-items: center;
   flex: none;
   gap: 10px;
+  margin-inline-start: auto;
 }
 .bar-do .btn.main {
   min-height: 54px;
@@ -1819,8 +1826,19 @@
     min-width: 36px;
     padding-inline: 6px;
   }
+  /* "CSV" beside the name of a file says it as well. */
+  .bar-what .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .harvest-bar {
+    column-gap: 18px;
+  }
 }
-@media (max-width: 1079.98px) {
+@media (max-width: 1179.98px) {
   /* The page runs on below the window. The bar with the file stays at hand. */
   .work {
     display: block;
@@ -1886,14 +1904,8 @@
 }
 @media (max-width: 860px) {
   .harvest-bar {
-    flex-wrap: wrap;
     min-height: 0;
     padding-block: 8px 10px;
-  }
-  .bar-size,
-  .bar-run,
-  .bar-news {
-    flex: 1 1 200px;
   }
   .bar-do {
     flex: 1 0 100%;
@@ -1947,13 +1959,6 @@
   .work-table .btn {
     flex: 1;
     min-height: 44px;
-  }
-  .bar-what .label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
   .bar-what .field {
     width: 118px;

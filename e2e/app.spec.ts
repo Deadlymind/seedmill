@@ -785,15 +785,14 @@ test.describe("in other languages", () => {
       await page.setViewportSize({ width, height: 860 });
       await open(page, `/?lang=${lang}`);
       await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
-      const seen = await page.evaluate(() => {
+      const seen = await page.evaluate((wording) => {
         const widths = [...document.querySelectorAll(".rack .packet")].map((one) => one.getBoundingClientRect().width);
-        // As long as a translator may need it.
         const line = document.querySelector<HTMLElement>(".wheel-size");
         const hub = document.querySelector(".wheel-hub")?.getBoundingClientRect();
         const rows = document.querySelector<HTMLElement>(".bed-rows");
         const code = document.querySelector("textarea.code");
         if (!line || !hub || !rows || !code) return null;
-        line.textContent = "65,8 КБ в формате CSV";
+        line.textContent = wording;
         const range = document.createRange();
         range.selectNodeContents(line);
         const middle = { x: hub.left + hub.width / 2, y: hub.top + hub.height / 2 };
@@ -806,7 +805,8 @@ test.describe("in other languages", () => {
           code: getComputedStyle(code).fontFamily.includes("monospace"),
           counts: [...document.querySelectorAll(".gardens .numbers")].map((one) => one.textContent),
         };
-      });
+        // As long as a translator may need it.
+      }, lang === "ar" ? "65.8 كيلوبايت بتنسيق CSV" : "65,8 КБ в формате CSV");
       const where = `${lang}, ${width} px`;
       expect(seen?.packets, where).toBeGreaterThan(40);
       expect(seen?.narrowest, where).toBeGreaterThanOrEqual(width > 640 ? 140 : 126);
@@ -825,6 +825,13 @@ test.describe("in other languages", () => {
     const seed = page.locator(".seed-field .field");
     expect((await page.locator(".seed-field .icon-button").boundingBox())?.x).toBeLessThan((await seed.boundingBox())?.x ?? 0);
     expect(await seed.evaluate((one) => [getComputedStyle(one).borderLeftWidth, getComputedStyle(one).borderRightWidth])).toEqual(["0px", "1px"]);
+    // The table itself runs from left to right: the arrow to the right stands on the right, points there, and moves the column there.
+    const moves = page.locator(".back-move button");
+    expect((await moves.nth(0).boundingBox())?.x).toBeLessThan((await moves.nth(1).boundingBox())?.x ?? 0);
+    expect(await moves.nth(1).locator("svg").evaluate((one) => getComputedStyle(one).scale)).toBe("none");
+    const before = await heads(page);
+    await moves.nth(1).click();
+    await expect.poll(async () => (await heads(page)).slice(1, 3)).toEqual([before[2], before[1]]);
     await page.locator(".views").getByRole("radio").nth(2).check({ force: true });
     const slider = page.locator(".amount").getByRole("slider").first();
     const box = await slider.boundingBox();
@@ -836,6 +843,34 @@ test.describe("in other languages", () => {
     expect(share).toBeLessThan(0.3);
     expect(await slider.evaluate((one) => getComputedStyle(one).backgroundImage)).toContain("to left");
     await picture(page, "generator-weeds-ar");
+  });
+  test("on small laptops the bar keeps its words and its button, and the table some rows", async ({ page }) => {
+    for (const lang of ["en", "de", "ru"]) {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await open(page, `/generator/?lang=${lang}`);
+      await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+      await expect(grid(page)).toBeVisible();
+      for (const width of [861, 912, 1024, 1100, 1180, 1280, 1366]) {
+        await page.setViewportSize({ width, height: 768 });
+        await page.waitForTimeout(250);
+        const seen = await page.evaluate(() => {
+          const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect() ?? new DOMRect();
+          const top = box(".crop-heads").bottom - 2;
+          const end = box(".strip").top + 2;
+          return {
+            wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            words: Math.round(box(".bar-size").width),
+            below: Math.round(window.innerHeight - box(".bar-do .btn.main").bottom),
+            rows: [...document.querySelectorAll(".crop [aria-rowindex]")].map((one) => one.getBoundingClientRect()).filter((one) => one.top >= top && one.bottom <= end).length,
+          };
+        });
+        const where = `${lang}, ${width} px: ${JSON.stringify(seen)}`;
+        expect(seen.wide, where).toBeLessThanOrEqual(0);
+        expect(seen.words, where).toBeGreaterThanOrEqual(140);
+        expect(seen.below, where).toBeGreaterThanOrEqual(0);
+        expect(seen.rows, where).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
   test("a number can be typed in the digits of the page", async ({ page }) => {
     await open(page, "/generator/?lang=bn");

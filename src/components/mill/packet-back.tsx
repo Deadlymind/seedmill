@@ -98,12 +98,15 @@ export function PacketBack({ schema, table, field, grown, set, onType, onDuplica
         <Spread table={grown} index={at} />
       </div>
       <footer className="back-foot">
-        <button type="button" className="icon-button" aria-label={t("Move {name} to the left", { name })} title="Move to the left" disabled={at <= 0} onClick={() => onMove(at - 1)}>
-          <ArrowLeft size={20} aria-hidden="true" />
-        </button>
-        <button type="button" className="icon-button" aria-label={t("Move {name} to the right", { name })} title="Move to the right" disabled={at >= table.fields.length - 1} onClick={() => onMove(at + 1)}>
-          <ArrowRight size={20} aria-hidden="true" />
-        </button>
+        {/* The table runs from left to right in every language, and so do these two. */}
+        <span className="back-move" dir="ltr">
+          <button type="button" className="icon-button" aria-label={t("Move {name} to the left", { name })} title="Move to the left" disabled={at <= 0} onClick={() => onMove(at - 1)}>
+            <ArrowLeft size={20} aria-hidden="true" />
+          </button>
+          <button type="button" className="icon-button" aria-label={t("Move {name} to the right", { name })} title="Move to the right" disabled={at >= table.fields.length - 1} onClick={() => onMove(at + 1)}>
+            <ArrowRight size={20} aria-hidden="true" />
+          </button>
+        </span>
         <Act className="btn small plain" reason={table.fields.length >= MAX_FIELDS && "A table can have at most 200 fields."} onClick={onDuplicate}>
           <CopyPlus size={18} aria-hidden="true" />
           Duplicate

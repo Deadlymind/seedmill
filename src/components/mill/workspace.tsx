@@ -48,7 +48,7 @@ const READ_BYTES = 2_000_000;
 export function Workspace() {
   const say = useSay();
   const mounted = useMounted();
-  const wide = useMedia("(min-width: 1080px)");
+  const wide = useMedia("(min-width: 1180px)");
   const bench = useWork();
   const { schema, grown, index, table, field, view, options, keeps, garden, set, setOptions, show, setView, open, untouched } = bench;
   const [front, setFront] = useState<Front | null>(null);
