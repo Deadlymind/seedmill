@@ -55,6 +55,8 @@ const HEIGHT = 28;
 /** The small drawing in the head of a column: a bar for every value or step of the scale, and a hatched one for blanks. */
 export function SmallSpread({ stats }: { stats: ColumnStats }) {
   const { counts, others } = barsOf(stats);
+  // Texts that are all of the same length have no spread worth a bar.
+  const even = stats.form.is === "lengths" && counts.length === 1;
   const all = others ? [...counts, others] : counts;
   const most = Math.max(1, ...all, stats.blank);
   const blankRoom = stats.blank ? 14 : 0;
@@ -64,7 +66,8 @@ export function SmallSpread({ stats }: { stats: ColumnStats }) {
   const tall = (count: number): number => (count ? Math.max(1.5, (count / most) * HEIGHT) : 0);
   return (
     <svg className="small-spread" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      {all.map((count, place) => (
+      {even ? <rect x={0} y={HEIGHT - 3} width={WIDTH - blankRoom} height={3} /> : null}
+      {(even ? [] : all).map((count, place) => (
         <rect key={place} className={others && place === all.length - 1 ? "rest" : undefined} x={round(place * step)} y={round(HEIGHT - tall(count))} width={round(bar)} height={round(tall(count))} />
       ))}
       {stats.blank ? <rect className="blank" x={WIDTH - 10} y={round(HEIGHT - tall(stats.blank))} width={10} height={round(tall(stats.blank))} /> : null}

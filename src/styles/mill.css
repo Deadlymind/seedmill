@@ -31,14 +31,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 20px;
-  padding: 2px var(--side) 8px;
+  gap: 6px 16px;
+  padding: 2px var(--side) 6px;
 }
 .work-title {
   margin-inline-end: auto;
 }
 .work-title h1 {
-  font-size: 26px;
+  font-size: 24px;
   line-height: 1.1;
 }
 .work-state {
@@ -66,29 +66,37 @@
   height: 48px;
 }
 .seed-field {
-  position: relative;
-  display: block;
-  width: 178px;
+  display: flex;
+  width: 176px;
 }
 .seed-field .field {
-  padding-inline-end: 44px;
+  flex: 1;
+  min-width: 0;
+  border-inline-end: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
 }
 .seed-field .icon-button {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  height: 40px;
+  flex: none;
+  width: 42px;
+  height: auto;
+  border: 1px solid var(--edge);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  background: var(--paper);
+}
+.seed-field .icon-button:hover {
+  background: var(--sky-2);
 }
 .seed-settings select.field {
-  width: 196px;
+  width: 170px;
 }
 .work-steps,
 .work-files {
   display: flex;
-  gap: 8px;
 }
-.work-steps {
-  gap: 0;
+.work-files {
+  margin-inline-end: -12px;
 }
 .work-more,
 .work-set {
@@ -227,10 +235,13 @@
 }
 .table-do {
   gap: 0;
-  margin-inline-start: -8px;
+  margin-inline-start: -10px;
 }
 .table-do .btn {
-  padding-inline: 9px;
+  gap: 0;
+  width: 40px;
+  padding: 0;
+  font-size: 0;
 }
 .work-table > .problem {
   flex-basis: 100%;
@@ -248,7 +259,7 @@
   --focus: var(--p-yellow);
   --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='264' height='11'%3E%3Cpath d='M0 11V6c12-5 26-5 40-1s22 3 36-1 22-4 35 0 20 5 34 2 22-6 37-3 20 5 34 3 30-6 48-0V11z'/%3E%3C/svg%3E");
   /* Where the soil begins. */
-  --horizon: 104px;
+  --horizon: 108px;
   flex: 1;
   min-height: 0;
   padding-left: calc(var(--side) - 12px);
@@ -321,7 +332,7 @@
   display: block;
   width: calc(100% - 12px);
   height: 100%;
-  padding: 12px 0 0;
+  padding: 10px 0 0;
   border: 0;
   background: none;
   color: inherit;
@@ -331,7 +342,7 @@
   outline-offset: -2px;
 }
 .crop-packet .packet-face {
-  height: 104px;
+  height: 106px;
   transition: translate 150ms cubic-bezier(0.3, 0.9, 0.4, 1);
 }
 .crop-packet:hover .packet-face,
@@ -342,15 +353,15 @@
   display: flex;
   align-items: end;
   flex: none;
-  height: 45px;
+  height: 43px;
   padding: 0 8px;
   background-image: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 13%, transparent) 0 1px, transparent 1px 5px);
   background-size: 100% 9px;
   background-repeat: no-repeat;
 }
 .crop-picture .plant {
-  width: 40px;
-  height: 40px;
+  width: 39px;
+  height: 39px;
 }
 .crop-words {
   display: grid;
@@ -431,7 +442,7 @@
 .crop-grip {
   position: absolute;
   z-index: 2;
-  top: 15px;
+  top: 12px;
   right: 14px;
   display: grid;
   place-items: center;
@@ -455,8 +466,8 @@
 }
 .crop-add {
   position: absolute;
-  top: 12px;
-  height: 76px;
+  top: 10px;
+  height: 80px;
 }
 .crop-add button {
   display: flex;
@@ -1712,13 +1723,26 @@
 
 @media (max-width: 1320px) {
   .work-top {
-    gap: 8px 14px;
+    column-gap: 10px;
   }
-  .table-do .btn {
-    width: 40px;
-    padding: 0;
-    font-size: 0;
-    gap: 0;
+  .work-title h1 {
+    font-size: 22px;
+  }
+  .seed-field {
+    width: 156px;
+  }
+  .seed-settings {
+    column-gap: 12px;
+  }
+  .seed-settings select.field {
+    width: 136px;
+  }
+  .work-files .btn {
+    gap: 7px;
+    padding-inline: 9px;
+  }
+  .work-files {
+    margin-inline-end: -8px;
   }
 }
 @media (max-width: 1079.98px) {
@@ -1728,12 +1752,20 @@
     height: auto;
     min-height: 0;
   }
-  .work-top .seed-settings {
-    order: 9;
-    flex-basis: 100%;
+  /* The seed and the settings of the table wait in a sheet. */
+  .work-top .seed-settings,
+  .work-table .table-settings {
+    display: none;
+  }
+  .work-set {
+    display: inline-flex;
   }
   .work-main {
     height: clamp(400px, 64dvh, 720px);
+  }
+  /* A finger that has reached the end of the table goes on with the page. */
+  .crop {
+    overscroll-behavior: auto;
   }
   .work[data-view="file"] .work-main {
     height: auto;
@@ -1793,22 +1825,26 @@
   :root:has(.work) {
     --k-toast-bottom: 158px;
   }
+  .work-title {
+    flex: 1;
+    min-width: 0;
+  }
   .work-title h1 {
-    font-size: 22px;
+    font-size: 21px;
   }
   .work-top {
-    gap: 4px 6px;
+    flex-wrap: nowrap;
+    column-gap: 4px;
   }
-  .work-top .seed-settings,
-  .work-table .table-settings,
+  .work-steps .icon-button {
+    width: 40px;
+  }
   .work-files {
     display: none;
   }
   .work-more {
     display: inline-grid;
-  }
-  .work-set {
-    display: inline-flex;
+    margin-inline-end: -8px;
   }
   .work-table {
     padding-block: 10px;
@@ -1828,7 +1864,11 @@
     width: 118px;
   }
   .bar-size {
+    flex: 1 1 104px;
     text-align: end;
+  }
+  .bar-size p {
+    font-size: 15px;
   }
   .bar-size strong {
     overflow: hidden;
@@ -1838,10 +1878,24 @@
   .bar-do {
     gap: 8px;
   }
-  .bar-do .btn {
-    padding-inline: 12px;
+  /* Their signs say enough next to the main button. */
+  .bar-do .btn:not(.main) {
+    gap: 0;
+    min-width: 0;
+    width: 50px;
+    height: 50px;
+    padding: 0;
+    font-size: 0;
+  }
+  .bar-do:has(progress) .btn,
+  .bar-do .btn:only-child {
+    width: auto;
+    padding-inline: 18px;
+    gap: 9px;
+    font-size: 16px;
   }
   .bar-do .btn.main {
+    min-width: 0;
     min-height: 50px;
     margin: 0;
     padding-inline: 14px 28px;

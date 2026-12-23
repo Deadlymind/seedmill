@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { harvest, useExport } from "@/components/mill/use-export";
 import { plural, t } from "@/i18n";
 import { copy, fileName, SendMenu } from "@/kit";
+import { diagnostic } from "@/lib/diagnostic";
 import { formatBytes, formatCount, formatDuration, rowCount } from "@/lib/format";
 import { useSeen } from "@/lib/hooks";
-import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, fileExtension, type FormatId, formatOf, FORMATS } from "@/lib/seedmill/formats/options";
+import { COPY_ROWS, DEFAULT_EXPORT_OPTIONS, type ExportOptions, fileExtension, type FormatId, formatOf, FORMATS } from "@/lib/seedmill/formats/options";
 import { portableSchema } from "@/lib/seedmill/schema";
 import type { SchemaSpec } from "@/lib/seedmill/types";
 import { useLocale } from "@/use-locale";
@@ -141,7 +142,7 @@ export function Harvest({ schema, first, touched }: { schema: SchemaSpec; first:
             {t(`Download ${formatOf(format).label}`)}
           </button>
           {formatOf(format).binary ? null : (
-            <button type="button" className="btn" disabled={empty || rows > 5000} title={rows > 5000 ? t("Copy works up to {limit} rows", { limit: "5,000" }) : undefined} onClick={() => void harvest(job, name).then((file) => file.text()).then((written) => copy(written, plural(rows, "Copied {number} row as {format}", "Copied {number} rows as {format}", { number: formatCount(rows), format: formatOf(format).label })))}>
+            <button type="button" className="btn" disabled={empty || rows > COPY_ROWS} title={rows > COPY_ROWS ? t("Copy works up to {limit} rows", { limit: formatCount(COPY_ROWS) }) : undefined} onClick={() => void harvest(job, name).then((file) => file.text()).then((written) => copy(written, plural(rows, "Copied {number} row as {format}", "Copied {number} rows as {format}", { number: formatCount(rows), format: formatOf(format).label })))}>
               <ClipboardCopy size={18} aria-hidden="true" />
               Copy
             </button>
@@ -149,9 +150,9 @@ export function Harvest({ schema, first, touched }: { schema: SchemaSpec; first:
           <SendMenu className="btn" like={{ name, type: formatOf(format).mime }} make={async () => [await harvest(job, name)]} idle={empty ? t("There is nothing to harvest. Sow a packet first.") : undefined} />
         </div>
         <p className="harvest-state" role="status">
-          {busy ? t("{done} of {total} rows · {size}", { done: formatCount(state.rowsDone), total: formatCount(state.totalRows), size: formatBytes(state.bytes) }) : null}
+          {busy ? t("{done} of {total} rows, {size}", { done: formatCount(state.rowsDone), total: formatCount(state.totalRows), size: formatBytes(state.bytes) }) : null}
           {state.status === "done" ? t("Downloaded {file}: {rows}, {size}, in {time}.", { file: state.name, rows: rowCount(state.rows), size: formatBytes(state.bytes), time: formatDuration(state.ms) }) : null}
-          {state.status === "failed" ? state.message : null}
+          {state.status === "failed" ? <span translate="no">{diagnostic(state.message)}</span> : null}
         </p>
       </div>
     </section>

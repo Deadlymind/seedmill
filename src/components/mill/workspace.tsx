@@ -284,7 +284,7 @@ export function Workspace() {
           </button>
         </div>
         <div className="work-files">
-          <Files look="btn small" {...windows} />
+          <Files look="btn small plain" {...windows} />
         </div>
         <Flyout className="icon-button work-more" label="Open, read or save" title="Open, read or save" button={<MoreHorizontal size={22} aria-hidden="true" />} sheetClass="work-menu">
           <Files look="choice" {...windows} />

@@ -48,18 +48,18 @@ export function TableSettings({ schema, table, set, onDuplicate, onDelete }: Tab
         <NumberField id={`${id}-rows`} className="rows" whole min={0} max={MAX_ROWS} value={table.rows} onValue={(rows) => setRows(rows ?? 0, `${table.id} rows`)} />
         <span className="presets" role="group" aria-label="Row count presets">
           {PRESETS.map((rows) => (
-            <button key={rows} type="button" className="numbers" aria-pressed={table.rows === rows} aria-label={rowCount(rows)} title={rowCount(rows)} translate="no" onClick={() => setRows(rows)}>
+            <button key={rows} type="button" className="numbers" aria-pressed={table.rows === rows} title={rowCount(rows)} translate="no" onClick={() => setRows(rows)}>
               {lang === "en" ? (rows >= 1_000_000 ? `${rows / 1_000_000}M` : rows >= 1000 ? `${rows / 1000}k` : rows) : short.format(rows)}
             </button>
           ))}
         </span>
       </div>
       <div className="inline table-do">
-        <button type="button" className="btn small plain" disabled={schema.tables.length >= MAX_TABLES} title={schema.tables.length >= MAX_TABLES ? "A schema can have at most 12 tables." : "Duplicate the table"} onClick={onDuplicate}>
+        <button type="button" className="btn small plain" aria-label="Duplicate the table" disabled={schema.tables.length >= MAX_TABLES} title={schema.tables.length >= MAX_TABLES ? "A schema can have at most 12 tables." : "Duplicate the table"} onClick={onDuplicate}>
           <CopyPlus size={18} aria-hidden="true" />
           Duplicate
         </button>
-        <button type="button" className="btn small plain" disabled={schema.tables.length < 2} title={schema.tables.length < 2 ? "A schema needs at least one table." : "Delete table"} onClick={onDelete}>
+        <button type="button" className="btn small plain" aria-label="Delete table" disabled={schema.tables.length < 2} title={schema.tables.length < 2 ? "A schema needs at least one table." : "Delete table"} onClick={onDelete}>
           <Trash2 size={18} aria-hidden="true" />
           Delete
         </button>

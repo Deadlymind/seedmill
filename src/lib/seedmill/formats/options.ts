@@ -80,6 +80,9 @@ export interface ExportOptions {
   parquet: ParquetOptions;
 }
 
+/** Above this many rows the clipboard is the wrong tool. */
+export const COPY_ROWS = 5000;
+
 export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   format: "csv",
   allTables: false,

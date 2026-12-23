@@ -55,7 +55,9 @@ function OptionField({ def, field, schema, table, onChange }: Props & { def: Opt
   let control: ReactNode;
   if (def.type === "select") {
     const chosen = typeof value === "string" ? value : def.default;
-    control = def.choices.length <= 4 && def.choices.every((choice) => choice.label.length < 16) ? (
+    // Side by side only as long as all of them fit into one line, also in other languages.
+    const letters = def.choices.reduce((sum, choice) => sum + optionLabel(field.type, choice.value, choice.label).length + 3, 0);
+    control = letters <= 45 ? (
       <span className="choices" role="radiogroup" aria-labelledby={`${id}-name`} aria-describedby={described}>
         {def.choices.map((choice) => (
           <label key={choice.value}>

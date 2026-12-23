@@ -1,0 +1,583 @@
+import { readFile } from "node:fs/promises";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { strFromU8, unzipSync } from "fflate";
+import { readCsvText, readXlsx, readXml, runTypeScript } from "../src/lib/seedmill/formats/readers";
+import { covered, overflow, settle, shoot, sizes, watch } from "./site";
+
+/** Opens a page and waits until it listens. */
+async function open(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await page.waitForFunction(() => document.documentElement.dataset.loadout === "ready");
+}
+/** Presses a button and gives back the file that it saves. */
+async function saved(page: Page, act: () => Promise<unknown>): Promise<{ name: string; text: string; bytes: Uint8Array }> {
+  const [download] = await Promise.all([page.waitForEvent("download"), act()]);
+  const bytes = new Uint8Array(await readFile(await download.path()));
+  return { name: download.suggestedFilename(), text: new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes), bytes };
+}
+/** A picture for the eye, once everything that glides in has arrived. */
+async function picture(page: Page, name: string, whole = false): Promise<void> {
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((one) => one.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY).map((one) => one.finished.catch(() => undefined))));
+  await shoot(page, name, whole);
+}
+/** Long enough for the draft to be written. */
+const kept = (page: Page) => page.waitForTimeout(1100);
+
+const grid = (page: Page) => page.getByRole("grid");
+/** The packet at the head of a column. */
+const packet = (page: Page, name: string) => grid(page).getByRole("columnheader").filter({ has: page.getByText(name, { exact: true }) }).getByRole("button").first();
+const heads = (page: Page) => grid(page).locator(".crop-name").allInnerTexts();
+/** The cells of a row, as far as they are on the page. */
+const rowOf = (page: Page, row: number) => grid(page).locator(`[aria-rowindex="${row + 1}"] [role="gridcell"]`).allInnerTexts();
+const side = (page: Page) => page.getByRole("complementary", { name: "Settings" });
+const tab = (page: Page, name: string) => page.getByRole("group", { name: "Tables" }).getByRole("button", { name: new RegExp(`^${name}\\b`) });
+const view = (page: Page, name: string) => page.getByRole("radio", { name, exact: true });
+const show = async (page: Page, name: string) => {
+  await view(page, name).check({ force: true });
+};
+const download = (page: Page) => page.locator(".harvest-bar").getByRole("button", { name: /^Download / });
+const undo = (page: Page) => page.locator(".work-steps").getByRole("button", { name: "Undo" });
+const redo = (page: Page) => page.locator(".work-steps").getByRole("button", { name: "Redo" });
+const toast = (page: Page, text: string | RegExp) => page.locator("[data-kit]").getByText(text).first();
+/** Opens one of the ready gardens. */
+const plant = (page: Page, id: string) => open(page, `/generator/?template=${id}`);
+
+/** What the version before this one wrote down, letter by letter. */
+const OLD_WORK = {
+  schema: {
+    version: 1,
+    seed: "old seed",
+    locale: "de-DE",
+    tables: [
+      {
+        name: "kunden",
+        rows: 40,
+        fields: [
+          { name: "id", type: "row_number", options: { start: 1, step: 1 } },
+          { name: "name", type: "full_name", options: { style: "first_last", person: "A" } },
+          { name: "email", type: "email", blank: 10, options: { unique: true, person: "A" } },
+        ],
+      },
+      {
+        name: "bestellungen",
+        rows: 90,
+        fields: [
+          { name: "id", type: "row_number", options: { start: 1, step: 1 } },
+          { name: "kunden_id", type: "foreign_key", options: { table: "kunden", field: "id", distribution: "skewed" } },
+          { name: "preis", type: "decimal", options: { min: 1, max: 50, decimals: 2 } },
+          { name: "menge", type: "integer", options: { min: 1, max: 9 } },
+          { name: "summe", type: "formula", options: { formula: "round(preis * menge, 2)", decimals: 2 } },
+        ],
+      },
+    ],
+  },
+  activeTable: 1,
+  exportOptions: { format: "json", allTables: false, csv: { delimiter: ";", header: true, quoting: "minimal", lineEnding: "crlf", bom: true, nullText: "" }, json: { layout: "ndjson", pretty: false, nested: false, omitNull: false }, sql: { dialect: "mysql", createTable: true, dropTable: false, batch: 50, transaction: true }, xml: { root: "", row: "row", declaration: true, indent: true } },
+};
+const OLD_SAVED = [{ id: "s1", name: "Alte Kunden", savedAt: 1_760_000_000_000, schema: OLD_WORK.schema }];
+
+test.describe("home page", () => {
+  test("a garden is grown with the keyboard alone, and its rows are the rows of the file", async ({ page }) => {
+    const problems = watch(page);
+    await open(page, "/");
+    await settle(page);
+    const wheel = page.getByRole("slider", { name: "Rows" });
+    await expect(wheel).toHaveAttribute("aria-valuenow", "1000");
+    await wheel.focus();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Shift+ArrowUp");
+    await expect(wheel).toHaveAttribute("aria-valuenow", "2100");
+    await page.keyboard.press("ArrowDown");
+    await expect(wheel).toHaveAttribute("aria-valuenow", "2000");
+    // One more packet, and one less.
+    const garden = page.getByRole("region", { name: "Your garden" });
+    await page.getByRole("region", { name: "Seed packets" }).getByRole("button", { name: /^First name/ }).first().focus();
+    await page.keyboard.press("Enter");
+    await expect(garden.getByRole("columnheader")).toHaveCount(6 + 1);
+    await garden.getByRole("button", { name: "Pull out Currency amount" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(garden.getByRole("columnheader")).toHaveCount(5 + 1);
+    // The bed shows the newest rows.
+    const row = garden.getByRole("row").nth(1);
+    const first = await row.getByRole("cell").allInnerTexts();
+    const place = Number((await row.getByRole("rowheader").innerText()).replace(",", ""));
+    const file = await saved(page, async () => {
+      await page.getByRole("button", { name: "Download CSV" }).focus();
+      await page.keyboard.press("Enter");
+    });
+    const rows = readCsvText(file.text);
+    expect(file.name).toBe("people.csv");
+    expect(rows).toHaveLength(2001);
+    expect(rows[0]).toEqual(["name", "email", "city", "date", "first_name"]);
+    expect(rows[place]).toEqual(first);
+    await page.keyboard.press("Control+z");
+    await expect(garden.getByRole("columnheader")).toHaveCount(6 + 1);
+    expect(problems).toEqual([]);
+  });
+
+  test("the garden goes along to the generator", async ({ page }) => {
+    await open(page, "/");
+    await page.getByRole("region", { name: "Your garden" }).getByRole("button", { name: "Pull out City" }).click();
+    const first = await page.getByRole("region", { name: "Your garden" }).getByRole("row").nth(1).getByRole("cell").allInnerTexts();
+    await page.getByRole("link", { name: "Open this garden" }).first().click();
+    await expect(tab(page, "people")).toHaveAttribute("aria-pressed", "true");
+    expect(await heads(page)).toEqual(["name", "email", "date", "price"]);
+    expect(await rowOf(page, 1)).toEqual(first);
+    expect(new URL(page.url()).hash).toBe("");
+  });
+});
+
+test.describe("generator", () => {
+  test("a column is added, changed, undone and redone, and the file holds it", async ({ page }) => {
+    const problems = watch(page);
+    await open(page, "/generator/");
+    await settle(page);
+    const before = await heads(page);
+    await page.getByRole("button", { name: "Add a field" }).first().click();
+    const rack = page.getByRole("dialog", { name: "Add a field" });
+    await picture(page, "generator-types");
+    await rack.getByRole("searchbox", { name: "Search field types" }).fill("yes no");
+    await expect(rack.getByRole("status")).toContainText("Boolean");
+    await page.keyboard.press("Enter");
+    await expect(rack).toHaveCount(0);
+    // Its name can be typed at once.
+    await page.keyboard.type("likes_kale");
+    await expect(packet(page, "likes_kale")).toBeVisible();
+    await expect(packet(page, "likes_kale")).toHaveAttribute("aria-pressed", "true");
+    await side(page).getByRole("spinbutton", { name: "Blank" }).or(side(page).getByRole("textbox", { name: "Blank" })).first().fill("50");
+    const file = await saved(page, () => download(page).click());
+    const rows = readCsvText(file.text);
+    expect(file.name).toBe("customers.csv");
+    expect(rows).toHaveLength(201);
+    expect(rows[0].at(-1)).toBe("likes_kale");
+    const last = rows.slice(1).map((row) => row.at(-1));
+    expect(new Set(last)).toEqual(new Set(["true", "false", ""]));
+    const blank = last.filter((value) => value === "").length;
+    expect(blank).toBeGreaterThan(70);
+    expect(blank).toBeLessThan(130);
+    await expect(page.locator(".bar-size")).toContainText("Downloaded customers.csv: 200 rows");
+
+    await undo(page).click();
+    await undo(page).click();
+    await undo(page).click();
+    await expect.poll(() => heads(page)).toEqual(before);
+    await expect(undo(page)).toBeDisabled();
+    await redo(page).click();
+    await redo(page).click();
+    await expect(packet(page, "likes_kale")).toBeVisible();
+    await packet(page, "likes_kale").click();
+    await side(page).getByRole("button", { name: "Delete" }).click();
+    await expect(toast(page, /Deleted .*likes_kale/)).toBeVisible();
+    await expect(packet(page, "likes_kale")).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).last().click();
+    await expect(packet(page, "likes_kale")).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test("every kind of file holds the rows of the table", async ({ page }) => {
+    await open(page, "/generator/");
+    await tab(page, "products").click();
+    const shown = await rowOf(page, 1);
+    const names = await heads(page);
+    const format = page.getByRole("combobox", { name: "Format" });
+    const take = async (label: string) => {
+      await format.selectOption({ label });
+      return saved(page, () => page.getByRole("button", { name: `Download ${label}`, exact: true }).click());
+    };
+    const csv = await take("CSV");
+    const rows = readCsvText(csv.text);
+    expect(rows).toHaveLength(61);
+    expect(rows[0]).toEqual(names);
+    expect(rows[1]).toEqual(shown);
+    const tsv = await take("TSV");
+    expect(readCsvText(tsv.text, "\t")).toEqual(rows);
+
+    const json = JSON.parse((await take("JSON")).text) as Record<string, unknown>[];
+    expect(json).toHaveLength(60);
+    const same = (record: Record<string, unknown>, row: string[]) => names.forEach((name, column) => (record[name] === null ? expect(row[column]).toBe("") : typeof record[name] === "number" ? expect(record[name]).toBe(Number(row[column])) : expect(String(record[name])).toBe(row[column])));
+    json.forEach((record, index) => same(record, rows[index + 1]));
+
+    const sql = (await take("SQL")).text;
+    expect(sql).toContain('CREATE TABLE "products"');
+    expect(sql.match(/^ {2}\(|^\(/gm)).toHaveLength(60);
+    const sheets = readXlsx((await take("Excel")).bytes);
+    expect(sheets.map((sheet) => sheet.name)).toEqual(["products"]);
+    expect(sheets[0].rows).toHaveLength(61);
+    const xml = readXml((await take("XML")).text);
+    expect(xml.children).toHaveLength(60);
+    const typed = runTypeScript((await take("TypeScript")).text);
+    expect(Object.values(typed).find(Array.isArray)).toHaveLength(60);
+    const prisma = (await take("Prisma seed")).text;
+    expect(prisma).toContain("createMany");
+    const parquet = (await take("Parquet")).bytes;
+    expect(strFromU8(parquet.slice(0, 4))).toBe("PAR1");
+    expect(strFromU8(parquet.slice(-4))).toBe("PAR1");
+
+    // All tables: a file for each, and every key in them leads somewhere.
+    await format.selectOption({ label: "CSV" });
+    await page.getByRole("checkbox", { name: "All 4 tables" }).check();
+    const zip = await saved(page, () => download(page).click());
+    expect(zip.name).toBe("seedmill-export.zip");
+    const files = Object.fromEntries(Object.entries(unzipSync(zip.bytes)).map(([name, bytes]) => [name, readCsvText(strFromU8(bytes))]));
+    expect(Object.fromEntries(Object.entries(files).map(([name, all]) => [name, all.length - 1]))).toEqual({ "customers.csv": 200, "products.csv": 60, "orders.csv": 600, "order_lines.csv": 1500 });
+    expect(files["products.csv"]).toEqual(rows);
+    const column = (file: string, name: string) => files[file].slice(1).map((row) => row[files[file][0].indexOf(name)]);
+    const orders = new Set(column("orders.csv", "id"));
+    expect(column("order_lines.csv", "order_id").every((key) => orders.has(key))).toBe(true);
+    const customers = new Set(column("customers.csv", "id"));
+    expect(column("orders.csv", "customer_id").every((key) => customers.has(key))).toBe(true);
+  });
+
+  test("the file is shown as it will be, and its settings are followed", async ({ page }) => {
+    await open(page, "/generator/");
+    await show(page, "File");
+    const shown = page.locator(".file pre");
+    await expect(shown).toContainText("id,name,email");
+    await expect(page.locator(".formats label").filter({ hasText: "Parquet" }).locator("small")).toHaveText(/KB$/);
+    await picture(page, "generator-file");
+    await side(page).getByRole("combobox", { name: "Delimiter" }).selectOption(";");
+    await side(page).getByRole("combobox", { name: "Line endings" }).selectOption("crlf");
+    await side(page).getByRole("checkbox", { name: "Byte order mark" }).check();
+    await expect(shown).toContainText("id;name;email");
+    const file = await saved(page, () => download(page).click());
+    expect(file.text.charCodeAt(0)).toBe(0xfeff);
+    expect(file.text.slice(1).split("\r\n")).toHaveLength(202);
+    expect(file.text.replaceAll("\r\n", "")).not.toContain("\n");
+    const lines = (await shown.innerText()).split("\n");
+    expect(file.text.slice(1).split("\r\n").slice(0, lines.length)).toEqual(lines);
+    // The sizes on the labels are the sizes of the files.
+    const label = page.locator(".formats label").filter({ hasText: "JSON" }).locator("small");
+    await side(page).getByRole("radio", { name: /^JSON/ }).check({ force: true });
+    const json = await saved(page, () => download(page).click());
+    await expect(label).toHaveText(`${(Math.round(json.bytes.length / 100) / 10).toLocaleString("en")} KB`);
+  });
+
+  test("the work is there again after a reload, with its table and its file settings", async ({ page }) => {
+    await open(page, "/generator/");
+    await tab(page, "orders").click();
+    await page.getByRole("textbox", { name: "Rows", exact: true }).fill("321");
+    await page.getByRole("combobox", { name: "Format" }).selectOption({ label: "SQL" });
+    await expect(tab(page, "orders")).toContainText("321");
+    // At once: the last change counts too.
+    await page.reload();
+    await expect(tab(page, "orders")).toContainText("321");
+    await expect(tab(page, "orders")).toHaveAttribute("aria-pressed", "true");
+    await expect(download(page)).toHaveText("Download SQL");
+    await expect(page.getByText("Saved on this device")).toBeVisible();
+  });
+
+  test("what the version before kept opens, and stays as it was", async ({ page }) => {
+    const problems = watch(page);
+    const work = JSON.stringify(OLD_WORK);
+    const list = JSON.stringify(OLD_SAVED);
+    await page.addInitScript(
+      ([one, two]) => {
+        if (sessionStorage.getItem("begun")) return;
+        sessionStorage.setItem("begun", "1");
+        localStorage.setItem("seedmill:work:v1", one);
+        localStorage.setItem("seedmill:saved:v1", two);
+      },
+      [work, list],
+    );
+    await open(page, "/generator/");
+    await expect(tab(page, "bestellungen")).toHaveAttribute("aria-pressed", "true");
+    await expect(tab(page, "kunden")).toContainText("40");
+    expect(await heads(page)).toEqual(["id", "kunden_id", "preis", "menge", "summe"]);
+    await expect(page.getByRole("textbox", { name: "Seed", exact: true })).toHaveValue("old seed");
+    await expect(download(page)).toHaveText("Download JSON");
+    // The same seed grows the same rows as before. These are the numbers of the old version.
+    const file = await saved(page, () => download(page).click());
+    const rows = file.text.trimEnd().split("\n").map((line) => JSON.parse(line) as Record<string, number>);
+    expect(rows).toHaveLength(90);
+    for (const row of rows) expect(row.summe).toBeCloseTo(row.preis * row.menge, 2);
+    await page.getByRole("button", { name: "Open", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^Alte Kunden/ }).click();
+    await expect(toast(page, "Opened “Alte Kunden”")).toBeVisible();
+    await expect(tab(page, "kunden")).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => [localStorage.getItem("seedmill:work:v1"), localStorage.getItem("seedmill:saved:v1")])).toEqual([work, list]);
+    expect(problems).toEqual([]);
+  });
+
+  test("a link opens the same garden elsewhere, and the way back is one step", async ({ page, browser }) => {
+    await plant(page, "stations");
+    await expect(toast(page, /Opened .*Weather stations/)).toBeVisible();
+    expect(new URL(page.url()).search).toBe("");
+    const names = await heads(page);
+    const first = await rowOf(page, 1);
+    await page.getByRole("button", { name: "Save or share" }).click();
+    const window = page.getByRole("dialog", { name: "Save or share" });
+    const link = await window.getByRole("textbox", { name: "Link to this schema" }).inputValue();
+    expect(link).toMatch(/\/generator\/\?look=new#s=2\./);
+    await picture(page, "generator-share");
+    const other = await browser.newPage();
+    await open(other, link.slice(new URL(link).origin.length));
+    await expect.poll(() => heads(other)).toEqual(names);
+    expect(await rowOf(other, 1)).toEqual(first);
+    expect(new URL(other.url()).hash).toBe("");
+    // Another one, typed into the address of the open page.
+    await other.evaluate((hash) => {
+      window.location.hash = hash;
+    }, "s=1.broken");
+    await expect(toast(other, "The schema in this link is damaged or incomplete.")).toBeVisible();
+    await expect.poll(() => heads(other)).toEqual(names);
+    await other.close();
+  });
+
+  test("schemas are saved under a name, opened, deleted and brought back", async ({ page }) => {
+    await plant(page, "school");
+    await page.getByRole("button", { name: "Save or share" }).click();
+    await page.getByRole("textbox", { name: "Save the current schema as" }).fill("Grundschule „Nord“ 2026");
+    await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+    await expect(toast(page, /Saved .*Nord.* in this browser/)).toBeVisible();
+    await plant(page, "users");
+    await page.getByRole("button", { name: "Open", exact: true }).click();
+    const window = page.getByRole("dialog", { name: "Open a garden" });
+    await picture(page, "generator-open");
+    await window.getByRole("button", { name: /Delete saved schema/ }).click();
+    await expect(window.getByRole("button", { name: /^Grundschule/ })).toHaveCount(0);
+    await window.getByRole("button", { name: "Undo" }).click();
+    await window.getByRole("button", { name: /^Grundschule/ }).click();
+    await expect(tab(page, "pupils")).toBeVisible();
+    await undo(page).click();
+    await expect(tab(page, "users")).toBeVisible();
+    // A file of one's own goes the same way.
+    await page.getByRole("button", { name: "Save or share" }).click();
+    const file = await saved(page, () => page.getByRole("button", { name: "Download JSON" }).last().click());
+    expect(file.name).toBe("users.seedmill.json");
+    await page.keyboard.press("Escape");
+    await plant(page, "clinic");
+    await page.getByRole("button", { name: "Open", exact: true }).click();
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Open a file" }).click()]);
+    await chooser.setFiles({ name: file.name, mimeType: "application/json", buffer: Buffer.from(file.bytes) });
+    await expect(toast(page, /Opened .*users\.seedmill\.json/)).toBeVisible();
+    await expect(tab(page, "users")).toBeVisible();
+  });
+
+  test("a pasted schema becomes tables with real keys between them", async ({ page }) => {
+    const problems = watch(page);
+    await open(page, "/generator/");
+    await page.evaluate((text) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    }, "CREATE TABLE growers (\n  id SERIAL PRIMARY KEY,\n  full_name VARCHAR(80) NOT NULL,\n  email TEXT UNIQUE\n);\nCREATE TABLE parcels (\n  id UUID PRIMARY KEY,\n  grower_id INT NOT NULL REFERENCES growers (id),\n  crop TEXT CHECK (crop IN ('kale', 'leek')),\n  weight_kg DECIMAL(6,2)\n);");
+    const window = page.getByRole("dialog", { name: "Read a schema" });
+    await expect(window.getByText("grower_id")).toBeVisible();
+    await picture(page, "generator-read");
+    await window.getByRole("button", { name: "Grow these tables" }).click();
+    await expect(tab(page, "growers")).toBeVisible();
+    await tab(page, "parcels").click();
+    expect(await heads(page)).toEqual(["id", "grower_id", "crop", "weight_kg"]);
+    const crops = new Set((await Promise.all([1, 2, 3, 4, 5, 6].map((row) => rowOf(page, row)))).map((row) => row[2]));
+    for (const crop of crops) expect(["kale", "leek"]).toContain(crop);
+    // From a key to the row it leads to.
+    await grid(page).locator('[data-row="2"][data-column="1"]').click();
+    const key = (await rowOf(page, 3))[1];
+    await page.getByRole("button", { name: /Go to its row in .*growers/ }).click();
+    await expect(tab(page, "growers")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".strip-value")).toContainText(`id ${key.replace(",", "")}`);
+    await undo(page).click();
+    await expect(tab(page, "customers")).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test("tables are linked, and the numbers on the plan are the numbers in the file", async ({ page }) => {
+    await plant(page, "users");
+    await page.getByRole("button", { name: "Add table" }).first().click();
+    await page.getByRole("textbox", { name: "Table name" }).fill("notes");
+    await show(page, "Relations");
+    await side(page).getByRole("combobox", { name: "Rows of" }).selectOption({ label: "notes" });
+    await side(page).getByRole("combobox", { name: "Belong to a row of" }).selectOption({ label: "users" });
+    await side(page).getByRole("button", { name: "Link them" }).click();
+    await expect(side(page).getByRole("heading", { name: "user_id" })).toBeVisible();
+    await expect(side(page).getByText(/All .* keys lead to a row that exists/)).toBeVisible();
+    await side(page).getByRole("radio", { name: /^One each/ }).check();
+    await expect(side(page).getByText(/At most|None|none/).first()).toBeVisible();
+    await undo(page).click();
+    await expect(side(page).getByRole("radio", { name: /^Even/ })).toBeChecked();
+    await plant(page, "shop");
+    await show(page, "Relations");
+    await page.getByRole("region", { name: "orders", exact: true }).getByRole("button", { name: "customer_id" }).click();
+    await expect(side(page).locator(".report")).not.toHaveAttribute("data-stale", "");
+    await picture(page, "generator-relations");
+    const told = await side(page).locator(".report").innerText();
+    await show(page, "Table");
+    await tab(page, "orders").click();
+    const rows = readCsvText((await saved(page, () => download(page).click())).text);
+    const at = rows[0].indexOf("customer_id");
+    const counts = new Map<string, number>();
+    for (const row of rows.slice(1)) if (row[at]) counts.set(row[at], (counts.get(row[at]) ?? 0) + 1);
+    const keys = [...counts.values()].reduce((sum, count) => sum + count, 0);
+    expect(told).toContain(`All ${keys} keys lead to a row that exists.`);
+    const none = 200 - counts.size;
+    expect(told).toContain(none ? `${none} of 200 rows of ⁨customers⁩ ha` : "Every row of ⁨customers⁩ has at least one.");
+  });
+
+  test("weeds are planted, listed, and stand in the file where the answer key says", async ({ page }) => {
+    await open(page, "/generator/");
+    await show(page, "Weeds");
+    await side(page).getByRole("button", { name: "Plant a few" }).click();
+    await expect(side(page).getByRole("heading", { name: /weeds planted here/ })).toBeVisible();
+    await side(page).locator(".weed-list button").first().click();
+    await expect(page.locator(".strip-weed").first()).toBeVisible();
+    await picture(page, "generator-weeds");
+    const answers = readCsvText((await saved(page, () => side(page).getByRole("button", { name: "Download the answer key" }).click())).text);
+    const told = Number(((await side(page).getByRole("heading", { name: /weeds planted here/ }).innerText()).match(/[\d,]+/) ?? ["0"])[0].replace(",", ""));
+    const mine = answers.slice(1).filter((row) => row[0] === "customers");
+    expect(mine).toHaveLength(told);
+    const file = readCsvText((await saved(page, () => download(page).click())).text);
+    const head = answers[0];
+    const missing = mine.find((row) => row[head.indexOf("weed")] === "missing");
+    expect(missing).toBeDefined();
+    if (missing) expect(file[Number(missing[head.indexOf("row")])][file[0].indexOf(missing[head.indexOf("column")])]).toBe("");
+    await side(page).getByRole("button", { name: "Pull them all out" }).click();
+    await expect(page.locator(".crop-cell[data-weed]")).toHaveCount(0);
+  });
+
+  test("a mistake is named, blocks the file, and can be found from the foot of the page", async ({ page }) => {
+    await plant(page, "orders");
+    await packet(page, "total").click();
+    const formula = side(page).getByRole("textbox", { name: "Formula" });
+    await formula.fill("quantity * prise");
+    await expect(side(page).getByText('There is no field called "prise".')).toBeVisible();
+    await expect(download(page)).toBeDisabled();
+    await picture(page, "generator-problem");
+    await tab(page, "orders").click();
+    await page.getByRole("textbox", { name: "Table name" }).fill("");
+    await expect(page.getByText("Give the table a name.")).toBeVisible();
+    await page.getByRole("textbox", { name: "Table name" }).fill("orders");
+    await page.getByRole("button", { name: "Show it" }).click();
+    await expect(side(page).getByRole("textbox", { name: "Formula" })).toHaveValue("quantity * prise");
+    await formula.fill("quantity * unit_price");
+    await expect(download(page)).toBeEnabled();
+  });
+
+  test("the table is read and its columns are moved with the keyboard", async ({ page }) => {
+    await open(page, "/generator/");
+    await grid(page).focus();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".strip-value")).toContainText("name");
+    await page.keyboard.press("Control+End");
+    await expect(page.locator('[role="gridcell"][aria-selected="true"]')).toHaveAttribute("data-row", "199");
+    await page.keyboard.press("Control+Home");
+    await expect(page.locator('[role="gridcell"][aria-selected="true"]')).toHaveAttribute("data-row", "0");
+    const before = await heads(page);
+    await page.getByRole("button", { name: `Reorder ${before[1]}` }).or(page.getByRole("button", { name: /Reorder .*name/ })).first().focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(() => heads(page)).toEqual([before[1], before[0], ...before.slice(2)]);
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => heads(page)).toEqual(before);
+    // The keys of the page.
+    await page.keyboard.press("Alt+3");
+    await expect(view(page, "Weeds")).toBeChecked();
+    await page.keyboard.press("Alt+1");
+    await expect(view(page, "Table")).toBeChecked();
+    const file = await saved(page, () => page.keyboard.press("Control+s"));
+    expect(file.name).toBe("customers.csv");
+  });
+
+  test("a hundred thousand rows are made while the page still answers", async ({ page }) => {
+    await plant(page, "users");
+    await page.getByRole("button", { name: "100k" }).click();
+    await expect(page.locator(".bar-size")).toContainText("100,000 rows");
+    await page.evaluate(() => {
+      const gaps: number[] = [];
+      let last = performance.now();
+      const beat = () => {
+        const now = performance.now();
+        gaps.push(now - last);
+        last = now;
+        requestAnimationFrame(beat);
+      };
+      requestAnimationFrame(beat);
+      (window as unknown as { gaps: number[] }).gaps = gaps;
+    });
+    const file = await saved(page, () => download(page).click());
+    const longest = await page.evaluate(() => Math.max(...(window as unknown as { gaps: number[] }).gaps));
+    expect(longest).toBeLessThan(600);
+    expect(file.text.split("\n").length).toBe(100_002);
+    // The last row of the file is the last row of the table.
+    await page.locator(".strip").getByRole("textbox").first().fill("100000");
+    await expect(page.locator('[aria-rowindex="100001"]')).toBeVisible();
+    const last = readCsvText(file.text.slice(file.text.lastIndexOf("\n", file.text.length - 2) + 1))[0];
+    const seen = await rowOf(page, 100_000);
+    expect(last.slice(0, seen.length)).toEqual(seen);
+  });
+
+  test("a long export can be stopped, and nothing is left of it", async ({ page }) => {
+    await plant(page, "users");
+    await page.getByRole("textbox", { name: "Rows", exact: true }).fill("5000000");
+    await download(page).click();
+    await expect(page.getByRole("progressbar")).toBeVisible();
+    await page.locator(".harvest-bar").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByText("Export cancelled. Nothing was saved.")).toBeVisible();
+    await expect(download(page)).toBeEnabled();
+  });
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: sizes.phone, hasTouch: true, isMobile: true });
+
+  const inSight = async (page: Page, what: Locator) => {
+    await expect(what).toBeVisible();
+    const box = await what.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= sizes.phone.width).toBeTruthy();
+  };
+
+  test("a packet is turned round, changed, and the file is saved", async ({ page }) => {
+    const problems = watch(page);
+    await open(page, "/generator/");
+    await settle(page);
+    await packet(page, "name").tap();
+    const sheet = page.getByRole("dialog", { name: "Back of the packet" });
+    await expect(sheet.getByRole("textbox", { name: "Field name" })).toHaveValue("name");
+    await picture(page, "phone-packet");
+    await sheet.getByRole("textbox", { name: "Field name" }).fill("full_name");
+    await sheet.getByRole("button", { name: "Close" }).tap();
+    await expect(packet(page, "full_name")).toBeVisible();
+    await page.getByRole("button", { name: "Table and seed" }).tap();
+    const settings = page.getByRole("dialog", { name: "Table and seed" });
+    await settings.getByRole("textbox", { name: "Rows", exact: true }).fill("77");
+    await picture(page, "phone-settings");
+    await settings.getByRole("button", { name: "Close" }).tap();
+    const file = await saved(page, () => download(page).tap());
+    const rows = readCsvText(file.text);
+    expect(rows).toHaveLength(78);
+    expect(rows[0][1]).toBe("full_name");
+    expect(problems).toEqual([]);
+  });
+
+  test("every view fits the screen", async ({ page }) => {
+    await plant(page, "shop");
+    for (const name of ["Relations", "Weeds", "File", "Table"]) {
+      await show(page, name);
+      await page.waitForTimeout(500);
+      expect(await overflow(page), name).toEqual([]);
+      expect(await covered(page), name).toEqual([]);
+      await inSight(page, download(page));
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await picture(page, `phone-${name.toLowerCase()}`, name !== "Table");
+    }
+    await page.getByRole("button", { name: "Add a field" }).first().tap();
+    await picture(page, "phone-types");
+  });
+});
+
+test.describe("in the dark", () => {
+  test.use({ colorScheme: "dark" });
+  test("pictures of the other views", async ({ page }) => {
+    await plant(page, "shop");
+    await show(page, "Relations");
+    await page.getByRole("region", { name: "order_lines" }).getByRole("button", { name: "order_id" }).click();
+    await expect(side(page).locator(".report")).toBeVisible();
+    await picture(page, "generator-relations-dark");
+    await show(page, "Weeds");
+    await side(page).getByRole("button", { name: "Plant a few" }).click();
+    await page.waitForTimeout(600);
+    await picture(page, "generator-weeds-dark");
+    await show(page, "File");
+    await page.waitForTimeout(600);
+    await picture(page, "generator-file-dark");
+  });
+});

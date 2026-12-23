@@ -5,7 +5,7 @@ import { copy, toast } from "@/kit";
 import { formatBytes, formatCount } from "@/lib/format";
 import type { CompiledSchema, CompiledTable } from "@/lib/seedmill/compile";
 import type { SizeEstimate } from "@/lib/seedmill/formats";
-import { type ExportOptions, fileExtension, type Format, formatOf } from "@/lib/seedmill/formats/options";
+import { COPY_ROWS, type ExportOptions, fileExtension, type Format, formatOf } from "@/lib/seedmill/formats/options";
 import type { SchemaSpec } from "@/lib/seedmill/types";
 import { canStreamToDisk, type ExportState, harvest, useExport } from "./use-export";
 
@@ -29,8 +29,6 @@ export function useFormats(): Formats | null {
   return formats;
 }
 
-/** Above this many rows the clipboard is the wrong tool. */
-export const COPY_ROWS = 5000;
 /** A file that goes to another app has to fit into the storage of the browser twice. */
 const SEND_BYTES = 60_000_000;
 
