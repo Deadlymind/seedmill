@@ -19,7 +19,7 @@
   height: 34px;
 }
 .brand span {
-  font-family: var(--display);
+  font-family: var(--font-caprasimo), var(--display);
   font-size: 25px;
   line-height: 1;
 }

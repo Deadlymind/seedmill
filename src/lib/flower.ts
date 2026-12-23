@@ -1,4 +1,4 @@
-import { at, dots, leaf, oval, type Paint, petals, type Shape } from "@/components/plants/shapes";
+import { at, dots, leaf, oval, type Paint, petals, type Shape } from "../components/plants/shapes";
 
 const COLOURS: readonly (readonly [petal: Paint, inner: Paint])[] = [
   ["pink", "wine"],

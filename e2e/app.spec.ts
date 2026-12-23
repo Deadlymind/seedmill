@@ -28,7 +28,7 @@ const heads = (page: Page) => grid(page).locator(".crop-name").allInnerTexts();
 /** The cells of a row, as far as they are on the page. */
 const rowOf = (page: Page, row: number) => grid(page).locator(`[aria-rowindex="${row + 1}"] [role="gridcell"]`).allInnerTexts();
 const side = (page: Page) => page.getByRole("complementary", { name: "Settings" });
-const tab = (page: Page, name: string) => page.getByRole("group", { name: "Tables" }).getByRole("button", { name: new RegExp(`^${name}\\b`) });
+const tab = (page: Page, name: string) => page.getByRole("group", { name: "Tables" }).getByRole("button", { name: new RegExp(`\\b${name}\\b`) });
 const view = (page: Page, name: string) => page.getByRole("radio", { name, exact: true });
 const show = async (page: Page, name: string) => {
   await view(page, name).check({ force: true });
@@ -360,7 +360,9 @@ test.describe("generator", () => {
       document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
     }, "CREATE TABLE growers (\n  id SERIAL PRIMARY KEY,\n  full_name VARCHAR(80) NOT NULL,\n  email TEXT UNIQUE\n);\nCREATE TABLE parcels (\n  id UUID PRIMARY KEY,\n  grower_id INT NOT NULL REFERENCES growers (id),\n  crop TEXT CHECK (crop IN ('kale', 'leek')),\n  weight_kg DECIMAL(6,2)\n);");
     const front = page.getByRole("dialog", { name: "Read a schema" });
-    await expect(front.getByText("grower_id")).toBeVisible();
+    // The reading stands there without another key being pressed.
+    await expect(front.getByRole("button", { name: "Grow these tables" })).toBeVisible();
+    await expect(front.getByText("grower_id", { exact: true })).toBeVisible();
     await picture(page, "generator-read");
     await front.getByRole("button", { name: "Grow these tables" }).click();
     await expect(tab(page, "growers")).toBeVisible();

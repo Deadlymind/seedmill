@@ -1407,14 +1407,14 @@
 }
 .bar-news {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 10px;
   color: var(--radish-ink);
   line-height: 1.35;
 }
 .bar-news span {
   flex: 0 1 auto;
+  min-width: 0;
 }
 .bar-news svg {
   flex: none;
@@ -1997,6 +1997,13 @@
   }
   .work-state {
     flex: 1;
+  }
+  .bar-do .btn.main {
+    padding-inline: 12px 26px;
+    font-size: 17px;
+  }
+  .bar-do .btn.main svg {
+    display: none;
   }
 }
 /* The same settings inside a window: one below the other. */

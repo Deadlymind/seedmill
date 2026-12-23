@@ -215,12 +215,15 @@ h3 {
   font-size: 25px;
   line-height: 1.12;
 }
-/* Caprasimo has no letters for these languages. */
+/* Caprasimo has no letters for these languages: see the fonts in layout.tsx. */
 :root:is([lang="ja"], [lang="ko"], [lang="zh"]) {
   --display: var(--font-caprasimo), system-ui, sans-serif;
 }
-:root[lang="vi"] {
-  --display: var(--text);
+:root:is([lang="pl"], [lang="tr"], [lang="vi"]) {
+  --display: var(--font-fraunces), Georgia, "Times New Roman", serif;
+}
+:root:is([lang="ru"], [lang="uk"]) {
+  --display: var(--font-bitter), Georgia, "Times New Roman", serif;
 }
 :root:is([lang="ja"], [lang="ko"], [lang="zh"], [lang="ru"], [lang="uk"], [lang="vi"]) :is(h1, h2) {
   line-height: 1.12;
@@ -246,6 +249,10 @@ a:hover {
 }
 .quiet {
   color: var(--muted);
+}
+/* A hidden round button moves along with its label, so that the page goes there when it is chosen with the keyboard. */
+label:has(> .unseen) {
+  position: relative;
 }
 .unseen {
   position: absolute;
@@ -297,4 +304,8 @@ main:focus {
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
+}
+/* Large letters of these scripts need less room between the lines than running text. */
+html:is([lang="ar"], [lang="hi"], [lang="bn"], [lang="ur"]) :is(h1, h2) {
+  line-height: 1.34 !important;
 }
