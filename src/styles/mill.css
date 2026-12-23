@@ -2182,6 +2182,20 @@
   justify-self: start;
 }
 
+/* On a phone the hint has a line of its own below the number of the row, so that it is seen whole. */
+@media (max-width: 480px) {
+  html:not([lang="en"]) .strip:not([data-chosen]) {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0 22px;
+  }
+  html:not([lang="en"]) .strip-none {
+    flex: 1 0 100%;
+    font-size: 15px;
+    line-height: 1.2;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .crop-packet .packet-face {
     transition: none;
