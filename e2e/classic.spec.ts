@@ -249,6 +249,14 @@ test("what only the new design can read opens there, whatever the browser rememb
   await expect.poll(() => tables(guest, "new")).toContain("appointments");
   // For this visit only: the browser forgets it together with its last window.
   expect(await cookie(context)).toMatchObject([{ value: "new-visit", expires: -1 }]);
+  // Pasted into the address of a classic page that is open already, such a link only changes what stands after the "#".
+  await guest.goto(new URL("/generator/?look=classic", address).href);
+  await shows(guest, "classic");
+  await guest.evaluate((hash) => {
+    window.location.hash = hash;
+  }, new URL(address).hash);
+  await shows(guest, "new");
+  await expect.poll(() => tables(guest, "new")).toEqual(["customers", "products", "orders", "order_lines"]);
   // A link of the classic design still opens there, for somebody who has not come through such a link.
   await guest.goto(new URL("/?look=classic", address).href);
   await guest.goto(new URL("/generator/?template=blog", address).href);

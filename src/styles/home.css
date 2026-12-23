@@ -229,7 +229,8 @@
   table-layout: fixed;
   min-width: 100%;
 }
-/* The rows are the same in every language, so they are as wide in every language. */
+/* The rows are the same in every language, so they are as wide in every language: the columns are measured in digits. */
+.bed-rows,
 :root:root .bed-rows :is(th, td, button) {
   font-family: var(--text);
 }
