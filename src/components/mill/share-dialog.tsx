@@ -43,12 +43,20 @@ export function ShareDialog({ schema, onClose }: { schema: SchemaSpec; onClose: 
         onSubmit={(event) => {
           event.preventDefault();
           const entry = { ...makeSaved(title, schema), ...(existing ? { id: existing.id } : {}) };
-          if (!writeSaved([entry, ...listSaved().filter((one) => one.id !== entry.id)])) {
+          const now = listSaved();
+          const before = now.find((one) => one.id === entry.id);
+          if (!writeSaved([entry, ...now.filter((one) => one.id !== entry.id)])) {
             toast.error("This browser would not store the schema. Download it as a file instead.");
             return;
           }
           closeModal(event.currentTarget);
-          toast.success(existing ? t("Updated “{name}”", { name: isolate(title) }) : t("Saved “{name}” in this browser", { name: isolate(title) }));
+          if (!before) {
+            toast.success(t("Saved “{name}” in this browser", { name: isolate(title) }));
+            return;
+          }
+          // The older one is not gone yet.
+          const back = () => void writeSaved(listSaved().map((one) => (one.id === before.id ? before : one)));
+          toast.success(t("Updated “{name}”", { name: isolate(title) }), { duration: 12_000, action: { label: t("Undo"), onClick: back } });
         }}
       >
         <h3>In this browser</h3>

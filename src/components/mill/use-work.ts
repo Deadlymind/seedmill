@@ -42,8 +42,11 @@ export function useWork() {
 
   /** What this device holds, and since when. The kit says "pending" only from the second second on. */
   const [written, setWritten] = useState<{ at: number | null; kept: KeptWork | null }>({ at: null, kept: null });
-  // The example as it was is worth keeping only where it takes the place of something else.
-  const nothing = schema === FIRST && options === DEFAULT_EXPORT_OPTIONS && written.at === null;
+  // The example as it was is worth keeping only after something else was open here: then a reload must not bring that back.
+  const [begun, setBegun] = useState(false);
+  const example = schema === FIRST && options === DEFAULT_EXPORT_OPTIONS;
+  if (!example && !begun) setBegun(true);
+  const nothing = example && !begun;
   const kept = useMemo(() => (nothing ? null : packWork({ schema, activeTable: index, exportOptions: options })), [nothing, schema, index, options]);
   const restore = useCallback(
     (value: KeptWork) => {
@@ -144,7 +147,7 @@ export function useWork() {
     },
   });
 
-  return { schema, grown, index, table, field, view, options, keeps, garden, set, setOptions, show, setView, open } as const;
+  return { schema, grown, index, table, field, view, options, keeps, garden, set, setOptions, show, setView, open, untouched: schema === FIRST } as const;
 }
 
 export type Bench = ReturnType<typeof useWork>;

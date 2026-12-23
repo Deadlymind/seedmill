@@ -50,7 +50,7 @@ export function Workspace() {
   const mounted = useMounted();
   const wide = useMedia("(min-width: 1080px)");
   const bench = useWork();
-  const { schema, grown, index, table, field, view, options, keeps, garden, set, setOptions, show, setView, open } = bench;
+  const { schema, grown, index, table, field, view, options, keeps, garden, set, setOptions, show, setView, open, untouched } = bench;
   const [front, setFront] = useState<Front | null>(null);
   const [toDisk, setToDisk] = useState(false);
   const [picked, setPicked] = useState<{ table: string; cell: Cell } | null>(null);

@@ -4,7 +4,7 @@ import { useDeferredValue, useId, useMemo, useRef } from "react";
 import { Flower } from "@/components/plants/flower";
 import { t } from "@/i18n";
 import { isNameFault } from "@/lib/faults";
-import { rowCount } from "@/lib/format";
+import { formatCount, rowCount } from "@/lib/format";
 import { CHECKED_ROWS, checksumCode, gardenChecksum } from "@/lib/seedmill/checksum";
 import { type CompiledSchema, MAX_ROWS, MAX_TABLES } from "@/lib/seedmill/compile";
 import { LOCALE_IDS, LOCALES } from "@/lib/seedmill/data/locales";

@@ -417,6 +417,12 @@ test.describe("generator", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
     await expect(toast(page, /Saved .*Nord.* in this browser/)).toBeVisible();
     await plant(page, "users");
+    // Another one saved over it by mistake: one step brings the older one back.
+    await page.getByRole("button", { name: "Save or share" }).click();
+    await page.getByRole("textbox", { name: "Save the current schema as" }).fill("grundschule „nord“ 2026");
+    await expect(page.getByText("There is a schema with this name already.")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+    await page.locator(".k-toast").filter({ hasText: "Updated" }).getByRole("button", { name: "Undo" }).last().click();
     await page.getByRole("button", { name: "Open", exact: true }).click();
     const front = page.getByRole("dialog", { name: "Open a garden" });
     await picture(page, "generator-open");
