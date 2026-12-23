@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { Workspace } from "@/components/mill/workspace";
+import "@/styles/reader.css";
+import "@/styles/mill.css";
 
 export const metadata: Metadata = {
   title: "Mock data generator",
@@ -8,9 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function GeneratorPage() {
-  return (
-    <div className="reading">
-      <h1>Mock data generator</h1>
-    </div>
-  );
+  return <Workspace />;
 }

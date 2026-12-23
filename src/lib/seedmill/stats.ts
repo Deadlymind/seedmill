@@ -57,7 +57,8 @@ export function columnStats(table: CompiledTable, index: number, limit = LOOKED_
   const counts = new Map<Value, number>();
   let blank = 0;
   for (let k = 0; k < looked; k++) {
-    const value = reader.cell(looked === rows ? k : Math.floor((k * rows) / looked), index);
+    // The first and the last row are always among them, so a column that counts up shows both of its ends.
+    const value = reader.cell(looked < 2 ? 0 : Math.round((k * (rows - 1)) / (looked - 1)), index);
     if (value === null) {
       blank++;
       continue;

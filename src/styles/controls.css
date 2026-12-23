@@ -414,3 +414,47 @@ select.field option {
     color: HighlightText;
   }
 }
+
+/* Tables from above: every table is a bed, every column a plant in it. */
+.plots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.plot {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 200px;
+  gap: 5px;
+  min-width: 0;
+  max-width: 380px;
+}
+.plot-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.plot-name .numbers {
+  color: var(--muted);
+  font-weight: 400;
+}
+.plot-bed {
+  --plant: 44px;
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--plant) - 4px), 1fr));
+  align-content: start;
+  gap: 8px 4px;
+  padding: 12px 10px 14px;
+  /* Furrows, one under each row of plants. */
+  background:
+    repeating-linear-gradient(transparent 0 calc(var(--plant) + 7px), var(--furrow) calc(var(--plant) + 7px) calc(var(--plant) + 8px)) 0 8px,
+    var(--soil);
+}
+.plot-bed .plant {
+  width: var(--plant);
+  height: var(--plant);
+  margin-inline: auto;
+}

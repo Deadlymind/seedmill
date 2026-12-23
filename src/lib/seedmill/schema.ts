@@ -151,15 +151,19 @@ function fromBase64Url(text: string): Uint8Array {
   return bytes;
 }
 
-/** Packs a schema into text that fits in a URL fragment. */
+/** What the classic design of SeedMill does not know. It would open such a schema with holes in it. */
+const isNews = (schema: SchemaSpec): boolean =>
+  schema.tables.some((table) => hasWeeds(table.weeds) || table.fields.some((field) => field.clean || field.type === "lookup" || (field.type === "foreign_key" && (field.options.distribution === "grouped" || field.options.distribution === "one"))));
+
+/** Packs a schema into text that fits in a URL fragment. The number in front says whether the classic design can open it too. */
 export function encodeSchema(schema: SchemaSpec): string {
-  return "1." + toBase64Url(deflateSync(strToU8(JSON.stringify(portableSchema(schema))), { level: 9 }));
+  return (isNews(schema) ? "2." : "1.") + toBase64Url(deflateSync(strToU8(JSON.stringify(portableSchema(schema))), { level: 9 }));
 }
 
 /** Reverses encodeSchema. Throws when the text is not a packed schema. */
 export function decodeSchema(text: string): SchemaSpec {
   const [version, payload] = text.split(".", 2);
-  if (version !== "1" || !payload) throw new Error("This link does not contain a SeedMill schema.");
+  if ((version !== "1" && version !== "2") || !payload) throw new Error("This link does not contain a SeedMill schema.");
   let json: unknown;
   try {
     const bytes = inflateSync(fromBase64Url(payload));

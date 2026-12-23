@@ -44,6 +44,15 @@ describe("the distribution of a column", () => {
     expect(kinds).toEqual(["scale", "scale", "scale", "lengths"]);
   });
 
+  it("sees both ends of a column that counts up, also in a large table", () => {
+    for (const rows of [2, 999, 1000, 1001, 100_000, 10_000_000]) {
+      const { form, looked } = columnStats(compileSchema(garden([field("id", "row_number")], rows)).tables[0], 0);
+      expect(looked).toBe(Math.min(rows, 1000));
+      if (form.is !== "scale") throw new Error(form.is);
+      expect([form.low, form.high]).toEqual([1, rows]);
+    }
+  });
+
   it("has an answer for a column without values and for a table without many rows", () => {
     expect(columnStats(compileSchema(garden([field("a", "integer", {}, 100)])).tables[0], 0)).toMatchObject({ blank: 1000, different: 0, form: { is: "empty" } });
     const one = columnStats(compileSchema(garden([field("a", "integer", { min: 7, max: 7 })], 1)).tables[0], 0);

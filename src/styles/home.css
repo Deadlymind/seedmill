@@ -1,13 +1,14 @@
 /* The home page is a cut through a garden: sky, packets, a bed of rows, roots, and what comes out of it. */
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 4.4fr);
+  grid-template-columns: minmax(0, 7.6fr) minmax(0, 4fr);
   align-items: end;
   gap: 20px clamp(32px, 6vw, 100px);
   padding: clamp(10px, 1.4vw, 22px) var(--side) 0;
 }
+/* Two lines, so that the wheel below is in sight on a laptop. */
 .hero h1 {
-  max-width: 11.5ch;
+  font-size: clamp(46px, 5.8vw, 86px);
 }
 .hero-side {
   display: grid;
@@ -86,10 +87,12 @@
 .rack-packets > li {
   flex: none;
 }
+/* As wide as the longest word of its name in the language of the page. */
 .packet {
   position: relative;
   display: block;
-  width: 140px;
+  width: min-content;
+  min-width: 140px;
   height: 226px;
   padding: 0;
   border: 0;
@@ -98,6 +101,15 @@
   text-align: start;
   translate: 0 4px;
   transition: translate 180ms cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+:root .packet {
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+/* A sample is cut instead of making the packet wider. */
+.packet .packet-sample {
+  width: 0;
+  min-width: 100%;
 }
 .packet:hover {
   translate: 0 0;
@@ -156,7 +168,7 @@
 .packet.carried {
   position: fixed;
   z-index: 60;
-  width: 132px;
+  min-width: 132px;
   height: 196px;
   translate: -50% -34%;
   rotate: -5deg;
@@ -801,47 +813,6 @@
 .garden .btn {
   margin-block-start: 8px;
 }
-.plan {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-}
-.plan li {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 200px;
-  gap: 5px;
-  min-width: 0;
-  max-width: 380px;
-}
-.plan p {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-weight: 600;
-  font-size: 15px;
-}
-.plan .numbers {
-  color: var(--muted);
-  font-weight: 400;
-}
-.plot {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
-  align-content: start;
-  gap: 8px 4px;
-  padding: 12px 10px 14px;
-  /* Furrows, one under each row of plants. */
-  background:
-    repeating-linear-gradient(transparent 0 51px, var(--furrow) 51px 52px) 0 8px,
-    var(--soil);
-}
-.plot .plant {
-  width: 44px;
-  height: 44px;
-  margin-inline: auto;
-}
 .single-beds {
   display: grid;
   grid-template-columns: minmax(220px, 3fr) minmax(0, 9fr);
@@ -908,9 +879,6 @@
   .hero {
     grid-template-columns: 1fr;
   }
-  .hero h1 {
-    max-width: none;
-  }
   .rack-index {
     flex-wrap: wrap;
   }
@@ -948,6 +916,10 @@
   }
 }
 @media (max-width: 640px) {
+  /* A finger moves the rack by itself. */
+  .rack-push {
+    display: none;
+  }
   .hero-side > p:first-child {
     font-size: 17px;
   }
@@ -956,7 +928,7 @@
     gap: 11px;
   }
   .packet {
-    width: 126px;
+    min-width: 126px;
   }
   .packet .packet-picture {
     height: 112px;
@@ -1064,7 +1036,7 @@
     padding: 14px;
     font-size: 13px;
   }
-  .plan li {
+  .plots .plot {
     flex-basis: 100%;
     max-width: none;
   }

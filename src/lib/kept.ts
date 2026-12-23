@@ -186,3 +186,9 @@ export async function clearWork(): Promise<() => Promise<void>> {
     if (work) fromClassic(workThere, [schemaText(work.schema)], String).taken();
   };
 }
+
+/** Whether this schema came from the classic design and nobody has changed it here since. */
+export function isCopy(schema: SchemaSpec): boolean {
+  const { first, news } = fromClassic(workThere, [schemaText(schema)], String);
+  return !first && news.length === 0;
+}

@@ -58,7 +58,10 @@ export interface LinkReport {
   least: number;
   most: number;
   average: number;
+  /** How many rows of the other table have none, one, two … of them. A bar counts `width` numbers together. */
+  spread: { width: number; counts: number[] };
 }
+const BARS = 24;
 
 /** More would not fit into the memory of a phone. Whoever shows the report has to say so. */
 export const CHECK_LIMIT = 1_000_000;
@@ -98,6 +101,9 @@ export function checkLink(tables: readonly CompiledTable[], { child, key, parent
     if (count < least) least = count;
     if (count > most) most = count;
   }
+  const width = Math.ceil((most + 1) / BARS);
+  const counts = new Array<number>(Math.floor(most / width) + 1).fill(0);
+  for (const count of children.values()) counts[Math.floor(count / width)]++;
   const found = checked - blank - lost;
-  return { rows, checked, blank, lost, firstLost, parents: tables[parent].rows, childless, least: children.size ? least : 0, most, average: children.size ? found / children.size : 0 };
+  return { rows, checked, blank, lost, firstLost, parents: tables[parent].rows, childless, least: children.size ? least : 0, most, average: children.size ? found / children.size : 0, spread: { width, counts } };
 }

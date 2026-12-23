@@ -17,6 +17,8 @@ const patterns: [RegExp, string, ...string[]][] = [
   [/^Unexpected "([\s\S]*)"$/, 'Unexpected "{token}"', "token"],
   [/^Nothing to repeat before "([\s\S])"$/, 'Nothing to repeat before "{token}"', "token"],
   [/^Quantifier (\{\d+,\d+\}) is out of order$/, "Quantifier {range} is out of order", "range"],
+  [/^"([\s\S]*)" is not a foreign key\.$/, '"{name}" is not a foreign key.', "name"],
+  [/^One each is not possible: "([\s\S]*)" has only ([\d,]+) rows\.$/, 'One each is not possible: "{name}" has only {rows} rows.', "name", "rows"],
   [/^Range ([\s\S]+) is out of order$/, "Range {range} is out of order", "range"],
   [/^Range ([\s\S]+) is too large$/, "Range {range} is too large", "range"],
 ];

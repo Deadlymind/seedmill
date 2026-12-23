@@ -115,6 +115,20 @@ describe("checking a link", () => {
     expect(report).toMatchObject({ rows: 500, checked: 500, blank: 0, lost: 0, parents: 40, childless: 0, least: Math.min(...counts), most: Math.max(...counts), average: 12.5 });
   });
 
+  it("counts how many rows of the other table have few and how many have many", () => {
+    for (const [distribution, orders] of [["uniform", 500], ["skewed", 5000], ["one", 30]] as const) {
+      const schema = shop(distribution, orders);
+      const { spread, most, childless } = checkLink(growGarden(schema).tables, relationsOf(growGarden(schema).tables)[0]);
+      const tallies = tally(cells(schema, 0, 1));
+      const wanted: number[] = new Array(Math.floor(most / spread.width) + 1).fill(0);
+      for (const id of cells(schema, 1, 0)) wanted[Math.floor((tallies.get(id) ?? 0) / spread.width)]++;
+      expect(spread.counts, distribution).toEqual(wanted);
+      expect(spread.counts.reduce((a, b) => a + b)).toBe(40);
+      expect(spread.counts.length).toBeLessThanOrEqual(24);
+      if (spread.width === 1) expect(spread.counts[0]).toBe(childless);
+    }
+  });
+
   it("finds every key that points nowhere", () => {
     const schema = shop();
     schema.tables[0].weeds = { ...NO_WEEDS, broken: 5 };

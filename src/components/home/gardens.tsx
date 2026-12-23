@@ -1,27 +1,6 @@
 import Link from "next/link";
-import { Plant } from "@/components/plants/plant";
-import { formatCount } from "@/lib/format";
-import { BEDS, GARDENS, type SchemaTemplate } from "@/lib/seedmill/templates";
-
-/** A garden from above: every table is a bed, every column a plant in it. */
-function Plan({ garden }: { garden: SchemaTemplate }) {
-  return (
-    <ul className="plan">
-      {garden.build().map((table) => (
-        <li key={table.name}>
-          <p translate="no">
-            <span>{table.name}</span> <span className="numbers">{formatCount(table.rows)}</span>
-          </p>
-          <span className="plot">
-            {table.fields.map((field) => (
-              <Plant key={field.name} type={field.type} />
-            ))}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
+import { Plots } from "@/components/plants/plots";
+import { BEDS, GARDENS } from "@/lib/seedmill/templates";
 
 /** Schemas to start from. */
 export function Gardens() {
@@ -40,7 +19,7 @@ export function Gardens() {
               {`Open ${garden.name}`}
             </Link>
           </div>
-          <Plan garden={garden} />
+          <Plots garden={garden} />
         </article>
       ))}
       <div className="single-beds">
