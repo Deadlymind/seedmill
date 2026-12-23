@@ -227,7 +227,7 @@ describe("sql", () => {
       for (const locale of ["en-GB", "fr-FR"] as const) {
         const schema: SchemaSpec = { version: 1, seed: "sql", locale, tables: template.build().map((t) => ({ ...t, rows: 300 })) };
         const compiled = compileSchema(schema);
-        const sql = renderText(compiled.tables, options({ format: "sql", allTables: true, sql: { dialect: "sqlite", batch: 50, createTable: true, dropTable: false, transaction: true } }));
+        const sql = renderText(compiled.tables, options({ format: "sql", allTables: true, sql: { dialect: "sqlite", batch: 50, createTable: true, dropTable: false, transaction: true, foreignKeys: true } }));
         const db = new sqlite.DatabaseSync(":memory:");
         db.exec(sql);
         for (const table of compiled.tables) {

@@ -23,6 +23,10 @@ const PEOPLE = /\b(users?|customers?|people|persons?|employees?|staff|members?|c
 const THINGS = /\b(products?|items?|articles?|goods|inventory|catalogu?e?|produkte?|artikel|produits?|productos?)\b/;
 const FIRMS = /\b(compan(y|ies)|organi[sz]ations?|suppliers?|vendors?|firms?|brands?|manufacturers?|merchants?|firmen|lieferanten|entreprises?|empresas?)\b/;
 
+/** A type with its settings, and the empty settings. */
+const take = (type: string, options?: Options): Omit<Guess, "why"> => ({ type, options });
+const NONE: Options = {};
+
 /** What a name usually holds. The first match counts, so special cases stand before general ones. */
 const NAMES: [RegExp, (fact: Fact, about: About) => Omit<Guess, "why"> | null][] = [
   [/\b(ip ?v6)\b/, () => ({ type: "ipv6" })],
@@ -44,7 +48,7 @@ const NAMES: [RegExp, (fact: Fact, about: About) => Omit<Guess, "why"> | null][]
   [/\b(city|town|ort|stadt|ville|ciudad|municipality)$/, () => ({ type: "city" })],
   [/\b(zip|plz|postcode|postleitzahl)( ?code)?$|\b(post|postal) ?code$|\bcode postal$|\bcodigo postal$|^postal$/, () => ({ type: "postal_code" })],
   [/\b(country|land|pays|pais|nationality)( ?(code|iso))?$/, (fact) => ({ type: "country", options: { source: "random", ...(fact.length === 2 || (fact.length === undefined && /code|iso/.test(spoken(fact.name))) ? { format: "alpha2" } : fact.length === 3 ? { format: "alpha3" } : {}) } })],
-  [/\b(region|province|county|bundesland|provincia|state code)$/, (fact) => ({ type: "region", options: fact.length !== undefined && fact.length <= 3 ? { format: "code" } : {} })],
+  [/\b(region|province|county|bundesland|provincia|state code)$/, (fact) => ({ type: "region", options: fact.length !== undefined && fact.length <= 3 ? { format: "code" } : NONE })],
   [/\blat(itude)?$|\bbreitengrad$/, () => ({ type: "latitude" })],
   [/\b(lng|lon|long|longitude)$|\blangengrad$/, () => ({ type: "longitude" })],
   [/\b(birth ?(date|day)|date of birth|dob|geburtsdatum|geburtstag|fecha nacimiento)$/, () => ({ type: "date", options: { from: "1945-01-01", to: "2008-12-31" } })],
@@ -63,7 +67,7 @@ const NAMES: [RegExp, (fact: Fact, about: About) => Omit<Guess, "why"> | null][]
   [/\b(rating|stars)$/, (fact) => ({ type: fact.kind === "integer" ? "integer" : "decimal", options: { min: 1, max: 5, ...(fact.kind === "integer" ? {} : { decimals: 1 }) } })],
   [/\b(percent|percentage|pct|prozent|humidity|discount|tax rate|vat rate)$/, () => ({ type: "percentage" })],
   [/\b(price|amount|cost|fee|total|sub ?total|tax|balance|revenue|budget|preis|betrag|summe|kosten|prix|montant|precio|importe)$/, () => ({ type: "currency" })],
-  [/\b(salary|wage|income|gehalt|salaire|salario)$/, (fact) => (fact.kind === "integer" ? { type: "integer", options: { min: 28000, max: 160000, distribution: "normal", mean: 62000, stddev: 19000 } } : { type: "currency", options: { min: 28000, max: 160000 } })],
+  [/\b(salary|wage|income|gehalt|salaire|salario)$/, (fact) => (fact.kind === "integer" ? take("integer", { min: 28000, max: 160000, distribution: "normal", mean: 62000, stddev: 19000 }) : take("currency", { min: 28000, max: 160000 }))],
   [/\b(qty|quantity|menge|anzahl|quantite|cantidad)$/, () => ({ type: "integer", options: { min: 1, max: 10 } })],
   [/\b(stock|inventory|lager|bestand)$/, () => ({ type: "integer", options: { min: 0, max: 500 } })],
   [/\b(age|alter|edad)$/, () => ({ type: "integer", options: { min: 18, max: 90 } })],
@@ -73,11 +77,11 @@ const NAMES: [RegExp, (fact: Fact, about: About) => Omit<Guess, "why"> | null][]
   [/\b(token|hash|secret|checksum|digest|signature|sha ?\d*|md5|password|api ?key|fingerprint)$/, (fact) => ({ type: "hex", options: { length: Math.min(fact.length ?? 32, 64) } })],
   [/\bslug$/, (_, { names }) => {
     const from = names.find((name) => /\b(title|name|headline)$/.test(spoken(name)));
-    return from ? { type: "formula", options: { formula: `slug(${/^[A-Za-z_][\w.]*$/.test(from) ? from : `[${from}]`})`, result: "string" } } : { type: "regex", options: { pattern: "[a-z]{4,8}-[a-z]{4,9}" } };
+    return from ? take("formula", { formula: `slug(${/^[A-Za-z_][\w.]*$/.test(from) ? from : `[${from}]`})`, result: "string" }) : take("regex", { pattern: "[a-z]{4,8}-[a-z]{4,9}" });
   }],
   [/\b(product|item|artikel|produit|producto)( ?name)?$/, () => ({ type: "product_name" })],
   [/\b(full|display|real|contact|customer|person|owner|sender|recipient|patient|doctor|teacher|student|pupil|employee|manager)( ?name)?$|^(author|assignee|reviewer|creator|kunde|ansprechpartner)$/, () => ({ type: "full_name" })],
-  [/^(name|bezeichnung)$/, (_, { table }) => ({ type: PEOPLE.test(table) ? "full_name" : THINGS.test(table) ? "product_name" : FIRMS.test(table) ? "company" : "lorem_words", options: PEOPLE.test(table) || THINGS.test(table) || FIRMS.test(table) ? {} : { min: 1, max: 3 } })],
+  [/^(name|bezeichnung)$/, (_, { table }) => ({ type: PEOPLE.test(table) ? "full_name" : THINGS.test(table) ? "product_name" : FIRMS.test(table) ? "company" : "lorem_words", options: PEOPLE.test(table) || THINGS.test(table) || FIRMS.test(table) ? NONE : { min: 1, max: 3 } })],
   [/\b(title|headline|subject|titel|betreff|titre|titulo|label|caption)$/, () => ({ type: "lorem_words", options: { min: 3, max: 7 } })],
   [/\b(description|summary|excerpt|bio|about|notes?|comments?|remarks?|message|reason|beschreibung|bemerkung|notiz)$/, () => ({ type: "lorem_sentence", options: { min: 1, max: 2 } })],
   [/\b(body|content|text|article|html|markdown|inhalt)$/, () => ({ type: "lorem_paragraph", options: { min: 1, max: 3 } })],

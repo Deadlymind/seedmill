@@ -11,6 +11,7 @@ const VALUES: Value[] = [19.99, 3, "Élodie O'Neill", null, "Ada Lovelace", "Lyo
 const ctx: RowCtx = {
   row: 4,
   get: (i) => VALUES[i],
+  linked: () => -1,
   person: () => ({ first: "", last: "" }),
   place: () => ({ city: "", regionName: "", regionCode: "", postal: "" }),
 };
