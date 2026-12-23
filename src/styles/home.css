@@ -1159,3 +1159,9 @@
     color: HighlightText;
   }
 }
+
+@media (max-width: 1240px) {
+  html:not([lang="en"]) .garden h3 {
+    font-size: 24px;
+  }
+}

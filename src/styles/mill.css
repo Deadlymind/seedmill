@@ -275,6 +275,8 @@
   padding-left: calc(var(--side) - 12px);
   overflow: auto;
   overscroll-behavior: contain;
+  /* What gets the focus must not end up under the packets or the numbers of the rows. */
+  scroll-padding: 130px 20px 20px 100px;
   background: linear-gradient(var(--sky) 60px, var(--soil) 60px);
   color: var(--on-soil);
   /* The rows are the same in every language, so they are as wide in every language. */
