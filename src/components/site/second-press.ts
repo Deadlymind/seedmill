@@ -27,6 +27,8 @@ export function useSecondPress(): void {
     let x = 0;
     let y = 0;
     let first: Element | null = null;
+    /** Between the press and its click. A field that loses the focus reports its change here. */
+    let down = false;
     let spare = false;
     let held: Element | null = null;
     const stop = (event: Event) => {
@@ -38,6 +40,7 @@ export function useSecondPress(): void {
       const element = pressable(event.target);
       const again = event.timeStamp - time < SOON && Math.hypot(event.clientX - x, event.clientY - y) < CLOSE;
       time = event.timeStamp;
+      down = true;
       spare = false;
       if (!again) {
         first = element;
@@ -56,8 +59,14 @@ export function useSecondPress(): void {
       // A click that comes from the keyboard or from the page itself has no count.
       if (spare && event.detail > 0) stop(event);
       spare = false;
+      down = false;
+    };
+    // Whoever has chosen or typed something in between begins anew.
+    const onChange = () => {
+      if (!down) time = Number.NEGATIVE_INFINITY;
     };
     const onKey = (event: KeyboardEvent) => {
+      time = Number.NEGATIVE_INFINITY;
       if (event.key !== "Enter") return;
       const element = pressable(event.target);
       if (!event.repeat) held = element;
@@ -65,10 +74,14 @@ export function useSecondPress(): void {
     };
     window.addEventListener("pointerdown", onPointer, true);
     window.addEventListener("click", onClick, true);
+    window.addEventListener("input", onChange, true);
+    window.addEventListener("change", onChange, true);
     window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("pointerdown", onPointer, true);
       window.removeEventListener("click", onClick, true);
+      window.removeEventListener("input", onChange, true);
+      window.removeEventListener("change", onChange, true);
       window.removeEventListener("keydown", onKey, true);
     };
   }, []);
