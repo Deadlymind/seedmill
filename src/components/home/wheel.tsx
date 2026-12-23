@@ -41,7 +41,7 @@ export function Wheel({ rows, bytes, onRows }: { rows: number; bytes: number | n
     const turned = ((angle - held.angle + 540) % 360) - 180;
     held.angle = angle;
     held.rows = clamp(held.rows + (turned / 360) * ROWS_PER_TURN);
-    onRows(Math.round(held.rows / 10) * 10);
+    onRows(clamp(Math.round(held.rows / 10) * 10));
   };
   const release = () => {
     hold.current = null;
@@ -54,7 +54,8 @@ export function Wheel({ rows, bytes, onRows }: { rows: number; bytes: number | n
     if (step === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     cancelAnimationFrame(spin.current);
-    onRows(clamp(rows + step));
+    // To the next full hundred, also after somebody has typed a number in between.
+    onRows(clamp((step > 0 ? Math.floor((rows + step) / 100) : Math.ceil((rows + step) / 100)) * 100));
   };
 
   const type = (next: number) => {
@@ -119,8 +120,10 @@ export function Wheel({ rows, bytes, onRows }: { rows: number; bytes: number | n
           </svg>
         </div>
         <div className="wheel-hub">
-          <NumberField className="wheel-count" label="Rows" grouped whole min={FEWEST_ROWS} max={MOST_ROWS} value={rows} onValue={(next) => next !== null && type(next)} />
-          <span translate="no">{t("rows")}</span>
+          <label>
+            Rows
+            <NumberField className="wheel-count" label="Rows" grouped whole min={FEWEST_ROWS} max={MOST_ROWS} value={rows} onValue={(next) => next !== null && type(next)} />
+          </label>
           <span className="wheel-size" translate="no">
             {size}
           </span>

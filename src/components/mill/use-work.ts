@@ -40,7 +40,11 @@ export function useWork() {
   const table = schema.tables[index];
   const field = table.fields.find((one) => one.id === place.field) ?? null;
 
-  const kept = useMemo(() => (schema === FIRST && options === DEFAULT_EXPORT_OPTIONS ? null : packWork({ schema, activeTable: index, exportOptions: options })), [schema, index, options]);
+  /** What this device holds, and since when. The kit says "pending" only from the second second on. */
+  const [written, setWritten] = useState<{ at: number | null; kept: KeptWork | null }>({ at: null, kept: null });
+  // The example as it was is worth keeping only where it takes the place of something else.
+  const nothing = schema === FIRST && options === DEFAULT_EXPORT_OPTIONS && written.at === null;
+  const kept = useMemo(() => (nothing ? null : packWork({ schema, activeTable: index, exportOptions: options })), [nothing, schema, index, options]);
   const restore = useCallback(
     (value: KeptWork) => {
       const work = readWork(value);
@@ -54,6 +58,8 @@ export function useWork() {
   );
   const draft = useDraft<KeptWork>(workDraft, kept, restore);
   const { ready } = draft;
+  if (written.at !== draft.savedAt) setWritten({ at: draft.savedAt, kept });
+  const keeps = draft.refused ? "refused" : nothing ? "nothing" : written.kept === kept && !draft.pending ? "saved" : "saving";
 
   /** Selects a table and one of its fields. */
   const show = useCallback((tableId: string | null, fieldId: string | null = null) => setPlace({ table: tableId, field: fieldId }), []);
@@ -138,7 +144,7 @@ export function useWork() {
     },
   });
 
-  return { schema, grown, index, table, field, view, options, draft, garden, set, setOptions, show, setView, open, untouched: schema === FIRST };
+  return { schema, grown, index, table, field, view, options, keeps, garden, set, setOptions, show, setView, open } as const;
 }
 
 export type Bench = ReturnType<typeof useWork>;

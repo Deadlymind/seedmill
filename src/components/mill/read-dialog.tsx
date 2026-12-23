@@ -6,6 +6,7 @@ import { tablesFrom } from "@/lib/seedmill/read";
 import type { SchemaSpec, TableSpec } from "@/lib/seedmill/types";
 import { MAX_TABLES } from "@/lib/seedmill/compile";
 import { useLocale } from "@/use-locale";
+import { Act } from "./act";
 import { closeModal, Modal } from "./modal";
 
 type Props = {
@@ -45,18 +46,17 @@ export function ReadDialog({ first, tables, untouched, onPick, onGrow, onAdd, on
               Grow these tables
             </button>
             {untouched ? null : (
-              <button
-                type="button"
+              <Act
                 className="btn"
-                disabled={reads || count > room}
-                title={count > room ? "A schema can have at most 12 tables." : undefined}
+                disabled={reads}
+                reason={count > room && "A schema can have at most 12 tables."}
                 onClick={(event) => {
                   closeModal(event.currentTarget);
                   onAdd(grown());
                 }}
               >
                 Add them to my tables
-              </button>
+              </Act>
             )}
           </div>
         ) : null}

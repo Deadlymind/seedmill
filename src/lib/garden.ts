@@ -14,7 +14,7 @@ export interface Garden {
 
 export const FIRST_GARDEN: Garden = { seed: "barley-2048", rows: 1000, locale: "en-US", sown: ["full_name", "email", "city", "date", "currency"] };
 
-export const FEWEST_ROWS = 100;
+export const FEWEST_ROWS = 1;
 export const MOST_ROWS = 100_000;
 /** What one turn of the wheel sows. */
 export const ROWS_PER_TURN = 1000;

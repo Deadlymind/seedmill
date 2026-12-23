@@ -13,6 +13,7 @@ import { getFieldType } from "@/lib/seedmill/fields";
 import { renameField } from "@/lib/seedmill/schema";
 import type { FieldSpec, SchemaSpec, TableSpec } from "@/lib/seedmill/types";
 import { useLocale } from "@/use-locale";
+import { Act } from "./act";
 import { Amount } from "./number-field";
 import { OptionFields } from "./option-field";
 import { Spread } from "./spread";
@@ -103,14 +104,14 @@ export function PacketBack({ schema, table, field, grown, set, onType, onDuplica
         <button type="button" className="icon-button" aria-label={t("Move {name} to the right", { name })} title="Move to the right" disabled={at >= table.fields.length - 1} onClick={() => onMove(at + 1)}>
           <ArrowRight size={20} aria-hidden="true" />
         </button>
-        <button type="button" className="btn small plain" disabled={table.fields.length >= MAX_FIELDS} title={table.fields.length >= MAX_FIELDS ? "A table can have at most 200 fields." : undefined} onClick={onDuplicate}>
+        <Act className="btn small plain" reason={table.fields.length >= MAX_FIELDS && "A table can have at most 200 fields."} onClick={onDuplicate}>
           <CopyPlus size={18} aria-hidden="true" />
           Duplicate
-        </button>
-        <button type="button" className="btn small plain" disabled={table.fields.length < 2} title={table.fields.length < 2 ? "A table needs at least one field." : undefined} onClick={onDelete}>
+        </Act>
+        <Act className="btn small plain" reason={table.fields.length < 2 && "A table needs at least one field."} onClick={onDelete}>
           <Trash2 size={18} aria-hidden="true" />
           Delete
-        </button>
+        </Act>
       </footer>
     </section>
   );

@@ -51,7 +51,7 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
       },
       {
         q: "What are weeds?",
-        a: "Errors that are planted on purpose, so that you can test how your code copes with dirty data: missing values, repeated rows, spelling mistakes, numbers and dates outside their range, and values in the wrong format. You choose how many percent of each. The same seed always plants the same weeds, and you can download a list of every one with its row, its column and the value that stood there before."
+        a: "Errors that are planted on purpose, so that you can test how your code copes with dirty data: missing values, repeated rows, spelling mistakes, numbers and dates outside their range, and values in the wrong format. You choose how much of each, in percent. The same seed always plants the same weeds, and you can download a list of every one with its row, its column and the value that stood there before."
       },
       {
         q: "How do I save or share a schema?",

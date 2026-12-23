@@ -15,6 +15,7 @@ import { type ExportOptions, type FormatId, FORMATS } from "@/lib/seedmill/forma
 import { type LinkKind, linkTables } from "@/lib/seedmill/links";
 import { randomSeed } from "@/lib/seedmill/rng";
 import type { SchemaSpec, TableSpec } from "@/lib/seedmill/types";
+import { Act } from "./act";
 import { CellStrip } from "./cell-strip";
 import { type Cell, Crop } from "./crop";
 import { FileSettings, FileView } from "./file-view";
@@ -49,7 +50,7 @@ export function Workspace() {
   const mounted = useMounted();
   const wide = useMedia("(min-width: 1080px)");
   const bench = useWork();
-  const { schema, grown, index, table, field, view, options, draft, garden, set, setOptions, show, setView, open, untouched } = bench;
+  const { schema, grown, index, table, field, view, options, keeps, garden, set, setOptions, show, setView, open } = bench;
   const [front, setFront] = useState<Front | null>(null);
   const [toDisk, setToDisk] = useState(false);
   const [picked, setPicked] = useState<{ table: string; cell: Cell } | null>(null);
@@ -181,7 +182,8 @@ export function Workspace() {
     // The cursor waits in the field that has to change.
     requestAnimationFrame(() => {
       const marked = [...document.querySelectorAll<HTMLElement>('.work [aria-invalid="true"], .sheet [aria-invalid="true"]')].find((one) => one.getClientRects().length);
-      (marked?.querySelector<HTMLElement>(":checked") ?? marked ?? document.querySelector<HTMLElement>(".back-head .btn"))?.focus();
+      // Of a group of choices it is the chosen one. (":checked" alone would also find the option inside a select.)
+      (marked?.querySelector<HTMLElement>("input:checked") ?? marked ?? document.querySelector<HTMLElement>(".back-head .btn"))?.focus();
     });
   };
 
@@ -278,7 +280,7 @@ export function Workspace() {
       <div className="work-top">
         <div className="work-title">
           <h1>Mock data generator</h1>
-          <SavedState draft={draft} untouched={untouched} />
+          <p className="work-state">{KEEPS[keeps]}</p>
         </div>
         <SeedSettings schema={schema} grown={grown} set={set} />
         <div className="work-steps">
@@ -311,10 +313,10 @@ export function Workspace() {
               </button>
             );
           })}
-          <button type="button" className="tables-add" disabled={schema.tables.length >= MAX_TABLES} onClick={newTable}>
+          <Act className="tables-add" reason={schema.tables.length >= MAX_TABLES && "A schema can have at most 12 tables."} onClick={newTable}>
             <Plus size={18} aria-hidden="true" />
             Add table
-          </button>
+          </Act>
         </div>
         <fieldset className="choices views">
           <legend className="unseen">View</legend>
@@ -334,10 +336,10 @@ export function Workspace() {
             <Settings2 size={18} aria-hidden="true" />
             Table and seed
           </button>
-          <button type="button" className="btn small" disabled={table.fields.length >= MAX_FIELDS} title={table.fields.length >= MAX_FIELDS ? "A table can have at most 200 fields." : undefined} onClick={() => setFront({ is: "types" })}>
+          <Act className="btn small" reason={table.fields.length >= MAX_FIELDS && "A table can have at most 200 fields."} onClick={() => setFront({ is: "types" })}>
             <Plus size={18} aria-hidden="true" />
             Add a field
-          </button>
+          </Act>
           <TableProblems errors={tableErrors} />
         </div>
       ) : null}
@@ -438,9 +440,12 @@ function Files({ look, onOpen, onRead, onShare }: FilesProps) {
 }
 
 /** Whether the work is kept. */
-function SavedState({ draft, untouched }: { draft: ReturnType<typeof useWork>["draft"]; untouched: boolean }) {
-  return <p className="work-state">{draft.refused ? "This browser keeps nothing. Save the schema as a file." : draft.pending ? "Saving" : untouched ? "An example to change as you like" : "Saved on this device"}</p>;
-}
+const KEEPS = {
+  refused: "This browser keeps nothing. Save the schema as a file.",
+  nothing: "An example to change as you like",
+  saving: "Saving",
+  saved: "Saved on this device",
+};
 
 type FileSideProps = { plan: HarvestPlan; options: ExportOptions; many: number; toDisk: boolean; onOptions: (next: ExportOptions) => void; onToDisk: (next: boolean) => void };
 

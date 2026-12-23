@@ -36,7 +36,8 @@ export function Bed({ garden, table, young, fresh, gap, onPull }: Props) {
   const { sown, seed, locale } = garden;
   const from = young ? Math.max(0, garden.rows - SHOWN) : 0;
   const widths = useMemo(() => widthsOf(table), [table]);
-  const rows = useMemo(() => Array.from({ length: SHOWN }, (_, index) => table.row(from + index)), [table, from]);
+  const count = Math.min(SHOWN, garden.rows);
+  const rows = useMemo(() => Array.from({ length: count }, (_, index) => table.row(from + index)), [table, from, count]);
   if (!sown.length) {
     return (
       <div className="bed-rows bed-empty" data-gap={gap === null ? undefined : ""}>
@@ -46,7 +47,7 @@ export function Bed({ garden, table, young, fresh, gap, onPull }: Props) {
   }
   return (
     // A bed with many columns scrolls sideways, also with the arrow keys.
-    <div className="bed-rows" role="region" aria-label={t("Rows {from} to {to}", { from: formatCount(from + 1), to: formatCount(from + SHOWN) })} tabIndex={0}>
+    <div className="bed-rows" role="region" aria-label={t("Rows {from} to {to}", { from: formatCount(from + 1), to: formatCount(from + count) })} tabIndex={0}>
       <table>
         <colgroup>
           <col className="bed-number" />
@@ -73,7 +74,7 @@ export function Bed({ garden, table, young, fresh, gap, onPull }: Props) {
             <th aria-hidden="true" />
           </tr>
         </thead>
-        <tbody key={`${seed} ${locale}`}>
+        <tbody key={`${seed} ${locale}`} data-young={young ? "" : undefined}>
           {rows.map((row, line) => (
             <tr key={line}>
               <th scope="row" className="numbers" translate="no">

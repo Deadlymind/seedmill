@@ -28,7 +28,7 @@ type Props = {
 const print = (value: number | null): string => (value === null ? "" : String(value).replace(".", decimalSign(locale())));
 
 /**
- * A field for a number. What somebody types stays as it is while they type, and only numbers that fit are used.
+ * A field for a number, to be typed or moved with the arrow keys. What somebody types stays as it is while they type, and only numbers that fit are used.
  * On leaving, the field shows the number that is in use, and says so when that is another one.
  */
 export function NumberField({ id, value, onValue, empty = false, whole = false, min = -Infinity, max = Infinity, placeholder, label, describedBy, className = "", grouped = false }: Props) {
@@ -83,6 +83,11 @@ export function NumberField({ id, value, onValue, empty = false, whole = false, 
         id={id}
         className="field numbers"
         type="text"
+        role="spinbutton"
+        aria-valuemin={Number.isFinite(min) ? min : undefined}
+        aria-valuemax={Number.isFinite(max) ? max : undefined}
+        aria-valuenow={value ?? undefined}
+        aria-valuetext={value === null ? undefined : numeral(value)}
         inputMode={whole && min >= 0 ? "numeric" : "text"}
         dir="ltr"
         autoComplete="off"

@@ -116,6 +116,7 @@ button,
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
   text-align: start;
+  overflow-wrap: anywhere;
 }
 .linklike:hover:not(:disabled) {
   text-decoration-thickness: 2px;

@@ -36,7 +36,7 @@ describe("the garden on the home page", () => {
   it("opens whatever was kept, as far as it makes sense", () => {
     expect(readGarden(JSON.parse(JSON.stringify(FIRST_GARDEN)))).toEqual(FIRST_GARDEN);
     expect(readGarden({ seed: "s".repeat(90), rows: 1e9, locale: "xx-XX", sown: ["email", "email", "gone", 7, "foreign_key", "city"] })).toEqual({ seed: "s".repeat(64), rows: MOST_ROWS, locale: "en-US", sown: ["email", "city"] });
-    expect(readGarden({ seed: "s", rows: -4, locale: "de-DE", sown: [] })).toEqual({ seed: "s", rows: 100, locale: "de-DE", sown: [] });
+    expect(readGarden({ seed: "s", rows: -4, locale: "de-DE", sown: [] })).toEqual({ seed: "s", rows: 1, locale: "de-DE", sown: [] });
     for (const wrong of [null, undefined, "text", {}, { seed: 1, rows: 100, sown: [] }, { seed: "s", rows: "100", sown: [] }, { seed: "s", rows: 100 }]) expect(readGarden(wrong)).toBeNull();
     expect(sameGarden(FIRST_GARDEN, { ...FIRST_GARDEN, sown: [...FIRST_GARDEN.sown] })).toBe(true);
     expect(sameGarden(FIRST_GARDEN, { ...FIRST_GARDEN, sown: [...FIRST_GARDEN.sown].reverse() })).toBe(false);

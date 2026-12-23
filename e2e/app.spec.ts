@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 import { readCsvText, readXlsx, readXml, runTypeScript } from "../src/lib/seedmill/formats/readers";
-import { covered, overflow, settle, shoot, sizes, watch } from "./site";
+import { calm, covered, overflow, settle, shoot, sizes, torn, watch } from "./site";
 
 /** Opens a page and waits until it listens. */
 async function open(page: Page, address: string): Promise<void> {
@@ -120,20 +120,54 @@ test.describe("home page", () => {
     await open(page, "/");
     await settle(page);
     const wheel = page.getByRole("slider", { name: "Rows" });
-    const rows = page.getByRole("textbox", { name: "Rows" });
-    const rack = page.getByRole("region", { name: "Seed packets" });
-    const before = await rack.boundingBox();
+    const rows = page.getByRole("spinbutton", { name: "Rows" });
+    // Where the next part of the page begins, however far it is scrolled.
+    const rack = () => page.getByRole("region", { name: "Seed packets" }).evaluate((one) => Math.round(one.getBoundingClientRect().top + scrollY));
+    const before = await rack();
     // A point before three digits groups them. Nobody asks for one and a half rows.
     await rows.fill("2.500");
     await rows.press("Tab");
     await expect(wheel).toHaveAttribute("aria-valuenow", "2500");
     await expect(rows).toHaveValue("2,500");
     await expect(page.getByRole("link", { name: "Open this garden" }).first()).toBeVisible();
-    expect(await rack.boundingBox()).toEqual(before);
-    await rows.fill("5");
+    expect(await rack()).toBe(before);
+    // As many rows as asked, in the bed and in the file. The bed keeps its height.
+    const garden = page.getByRole("region", { name: "Your garden" });
+    const high = () => garden.evaluate((one) => one.getBoundingClientRect().height);
+    const bed = await high();
+    await rows.fill("3");
     await rows.press("Tab");
-    await expect(rows).toHaveValue("100");
-    await expect(page.getByText("The smallest number here is 100.")).toBeVisible();
+    await expect(garden.getByRole("rowheader")).toHaveText(["1", "2", "3"]);
+    expect(await high()).toBe(bed);
+    const file = await saved(page, () => page.getByRole("button", { name: "Download CSV" }).click());
+    expect(readCsvText(file.text)).toHaveLength(4);
+    // The row that is followed down to its roots is one of them.
+    await expect(page.getByRole("spinbutton", { name: "Row", exact: true })).toHaveValue("3");
+    await rows.fill("0");
+    await rows.press("Tab");
+    await expect(rows).toHaveValue("1");
+    await expect(page.getByText("The smallest number here is 1.")).toBeVisible();
+    await expect(page.getByRole("spinbutton", { name: "Row", exact: true })).toHaveValue("1");
+    // With the keys the wheel goes on in full hundreds.
+    await wheel.press("ArrowUp");
+    await expect(wheel).toHaveAttribute("aria-valuenow", "100");
+  });
+
+  test("a seed that somebody typed is one step away after the dice", async ({ page }) => {
+    await open(page, "/");
+    const garden = page.getByRole("region", { name: "Your garden" });
+    const seed = garden.getByRole("textbox", { name: "Seed" });
+    const first = await garden.getByRole("row").nth(1).innerText();
+    await seed.fill("Oma's beets");
+    await expect(garden.getByRole("row").nth(1)).not.toHaveText(first);
+    const mine = await garden.getByRole("row").nth(1).innerText();
+    await garden.getByRole("button", { name: "New seed" }).click();
+    await expect(seed).not.toHaveValue("Oma's beets");
+    await garden.getByRole("button", { name: "Back to Oma's beets" }).click();
+    await expect(seed).toHaveValue("Oma's beets");
+    expect(await garden.getByRole("row").nth(1).innerText()).toBe(mine);
+    await garden.getByRole("button", { name: "Back to barley-2048" }).click();
+    expect(await garden.getByRole("row").nth(1).innerText()).toBe(first);
   });
 
   test("the garden goes along to the generator", async ({ page }) => {
@@ -276,7 +310,7 @@ test.describe("generator", () => {
   test("the work is there again after a reload, with its table and its file settings", async ({ page }) => {
     await open(page, "/generator/");
     await tab(page, "orders").click();
-    await page.getByRole("textbox", { name: "Rows", exact: true }).fill("321");
+    await page.getByRole("spinbutton", { name: "Rows", exact: true }).fill("321");
     await page.getByRole("combobox", { name: "Format" }).selectOption({ label: "SQL" });
     await expect(tab(page, "orders")).toContainText("321");
     // At once: the last change counts too.
@@ -285,6 +319,38 @@ test.describe("generator", () => {
     await expect(tab(page, "orders")).toHaveAttribute("aria-pressed", "true");
     await expect(download(page)).toHaveText("Download SQL");
     await expect(page.getByText("Saved on this device")).toBeVisible();
+  });
+
+  test("it says saved only once it is, and what was undone does not come back", async ({ page }) => {
+    /** The number of rows of the first table, as this browser keeps it. */
+    const kept = () =>
+      page.evaluate(
+        () =>
+          new Promise<number | null>((resolve) => {
+            const opening = indexedDB.open("loadout");
+            opening.onsuccess = () => {
+              const asked = opening.result.transaction("drafts").objectStore("drafts").getAll();
+              asked.onsuccess = () => {
+                opening.result.close();
+                resolve((asked.result as { value: { schema?: { tables: { rows: number }[] } } }[]).find((one) => one.value?.schema)?.value.schema?.tables[0].rows ?? null);
+              };
+            };
+          }),
+      );
+    await open(page, "/generator/");
+    const state = page.locator(".work-state");
+    await expect(state).toHaveText("An example to change as you like");
+    // Within the first second, when the kit says nothing yet about a change that waits.
+    await page.getByRole("spinbutton", { name: "Rows", exact: true }).fill("321");
+    await expect(state).toHaveText("Saved on this device");
+    expect(await kept()).toBe(321);
+    await undo(page).click();
+    await expect(tab(page, "customers")).toContainText("200");
+    await expect(state).toHaveText("Saved on this device");
+    expect(await kept()).toBe(200);
+    await page.reload();
+    await expect(state).toHaveText("Saved on this device");
+    await expect(tab(page, "customers")).toContainText("200");
   });
 
   test("what the version before kept opens, and stays as it was", async ({ page }) => {
@@ -495,10 +561,12 @@ test.describe("generator", () => {
   });
 
   test("two tabs with different work keep both of them", async ({ page }) => {
-    const rows = (one: Page) => one.getByRole("textbox", { name: "Rows", exact: true });
+    const rows = (one: Page) => one.getByRole("spinbutton", { name: "Rows", exact: true });
     await open(page, "/generator/");
     const other = await page.context().newPage();
     await open(other, "/generator/");
+    // What happens in the first second counts as the work of the page, not of a person.
+    await other.waitForTimeout(1200);
     await rows(page).fill("111");
     await expect(page.getByText("Saved on this device")).toBeVisible();
     await rows(other).fill("222");
@@ -565,7 +633,7 @@ test.describe("generator", () => {
     expect(longest).toBeLessThan(600);
     expect(file.text.split("\n").length).toBe(100_002);
     // The last row of the file is the last row of the table.
-    await page.locator(".strip").getByRole("textbox").first().fill("100000");
+    await page.locator(".strip").getByRole("spinbutton").first().fill("100000");
     await expect(page.locator('[aria-rowindex="100001"]')).toBeVisible();
     const last = readCsvText(file.text.slice(file.text.lastIndexOf("\n", file.text.length - 2) + 1))[0];
     const seen = await rowOf(page, 100_000);
@@ -574,7 +642,7 @@ test.describe("generator", () => {
 
   test("a long export can be stopped, and nothing is left of it", async ({ page }) => {
     await plant(page, "users");
-    await page.getByRole("textbox", { name: "Rows", exact: true }).fill("5000000");
+    await page.getByRole("spinbutton", { name: "Rows", exact: true }).fill("5000000");
     await download(page).click();
     await expect(page.getByRole("progressbar")).toBeVisible();
     await page.locator(".harvest-bar").getByRole("button", { name: "Cancel" }).click();
@@ -605,7 +673,7 @@ test.describe("on a phone", () => {
     await expect(packet(page, "full_name")).toBeVisible();
     await page.getByRole("button", { name: "Table and seed" }).tap();
     const settings = page.getByRole("dialog", { name: "Table and seed" });
-    await settings.getByRole("textbox", { name: "Rows", exact: true }).fill("77");
+    await settings.getByRole("spinbutton", { name: "Rows", exact: true }).fill("77");
     await picture(page, "phone-settings");
     await settings.getByRole("button", { name: "Close" }).tap();
     const file = await saved(page, () => download(page).tap());
@@ -632,8 +700,27 @@ test.describe("on a phone", () => {
     }
   });
 
+  test("in languages with long words no word is torn apart in a window", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 360, height: 800 });
+    for (const lang of ["de", "pl", "ru"]) {
+      await open(page, `/generator/?lang=${lang}`);
+      await calm(page);
+      for (const [name, button] of [["Table and seed", ".work-set"], ["Add a field", ".work-table > .btn:not(.work-set)"]]) {
+        await page.locator(button).filter({ visible: true }).first().tap();
+        await expect(page.locator("dialog[open]")).toBeVisible();
+        await calm(page);
+        expect(await torn(page), `${name}, ${lang}`).toEqual([]);
+        await page.keyboard.press("Escape");
+        await expect(page.locator("dialog[open]")).toHaveCount(0);
+      }
+    }
+  });
+
   test("every view fits the screen", async ({ page }) => {
     await plant(page, "shop");
+    // The message that names the opened garden goes by itself.
+    await expect(page.locator(".k-toast")).toHaveCount(0, { timeout: 15_000 });
     for (const name of ["Relations", "Weeds", "File", "Table"]) {
       await show(page, name);
       await page.waitForTimeout(500);

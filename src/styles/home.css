@@ -218,6 +218,8 @@
   pointer-events: none;
 }
 .bed-rows {
+  /* As high as with eight rows, so that nothing moves when there are fewer. */
+  min-height: 325px;
   overflow-x: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--furrow) transparent;
@@ -495,6 +497,11 @@
   font-size: 15px;
   line-height: 1.25;
 }
+.wheel-hub label {
+  display: grid;
+  justify-items: center;
+  cursor: text;
+}
 /* The number is a field that looks like a number until somebody comes near. */
 .wheel-count .field {
   width: 136px;
@@ -593,8 +600,16 @@
   display: flex;
   align-items: center;
 }
-.stepper .field {
+.stepper .number {
+  position: relative;
   width: 96px;
+}
+.stepper .number-note:not(:empty) {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  width: 240px;
 }
 .roots-plant {
   position: relative;
@@ -989,8 +1004,12 @@
   .bed-number {
     width: 54px;
   }
-  /* Six rows are enough to see them run. */
-  .bed-rows tbody tr:nth-child(n + 7) {
+  /* Six rows are enough to see them run: the first six, or the last. */
+  .bed-rows {
+    min-height: 257px;
+  }
+  .bed-rows tbody:not([data-young]) tr:nth-child(n + 7),
+  .bed-rows tbody[data-young] tr:nth-last-child(n + 7) {
     display: none;
   }
   .mill {

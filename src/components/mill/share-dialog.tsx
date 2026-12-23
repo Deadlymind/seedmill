@@ -65,7 +65,7 @@ export function ShareDialog({ schema, onClose }: { schema: SchemaSpec; onClose: 
           </button>
         </div>
         <p className="hint" role="status" translate="no">
-          {existing ? t("There is a schema with this name already. Saving puts this one in its place.") : t("You find it under Open, on this device.")}
+          {existing ? t("There is a schema with this name already. Saving puts this one in its place.") : t("You will find it under Open, on this device.")}
         </p>
       </form>
       <section>

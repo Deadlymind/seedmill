@@ -144,7 +144,7 @@
   font-weight: 400;
   font-size: 15px;
 }
-.tables button:hover:not(:disabled) {
+.tables button:hover:not([aria-disabled="true"]) {
   box-shadow: inset 0 -3px var(--line);
 }
 .tables button[aria-pressed="true"] {
@@ -165,7 +165,7 @@
 .tables .tables-add svg {
   color: inherit;
 }
-.tables .tables-add:disabled {
+.tables .tables-add[aria-disabled="true"] {
   opacity: 0.6;
 }
 .views {
@@ -212,6 +212,7 @@
   border: 1px solid var(--edge);
   background: var(--paper);
   font-size: 15px;
+  white-space: nowrap;
 }
 .presets button + button {
   margin-inline-start: -1px;
@@ -1550,10 +1551,11 @@
 .types-list h3 {
   margin-block-end: 10px;
 }
+/* Here a packet lies on its side: beside the picture there is room for the longest name, in every language. */
 .types-list ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 142px), 1fr));
-  gap: 14px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 258px), 1fr));
+  gap: 10px 12px;
 }
 .types-packet {
   display: block;
@@ -1566,26 +1568,64 @@
   text-align: start;
 }
 .types-packet .packet-face {
+  flex-direction: row;
   background: var(--sky);
+  mask:
+    conic-gradient(from 45deg at left, transparent, #000 1deg 89deg, transparent 90deg) left / var(--tooth) calc(var(--tooth) * 2) repeat-y,
+    linear-gradient(#000 0 0) right / calc(100% - var(--tooth) + 0.5px) 100% no-repeat;
+}
+[dir="rtl"] .types-packet .packet-face {
+  mask:
+    conic-gradient(from 225deg at right, transparent, #000 1deg 89deg, transparent 90deg) right / var(--tooth) calc(var(--tooth) * 2) repeat-y,
+    linear-gradient(#000 0 0) left / calc(100% - var(--tooth) + 0.5px) 100% no-repeat;
 }
 .types-packet:hover .packet-face,
 .types-packet[data-first] .packet-face {
   background: var(--sky-2);
 }
 .types-packet .packet-picture {
-  height: 96px;
-  padding-block: 12px 6px;
+  width: 82px;
+  min-height: 74px;
+  padding: 7px 6px 7px 14px;
+  background-image: repeating-linear-gradient(0deg, color-mix(in srgb, var(--ink) 13%, transparent) 0 1px, transparent 1px 5px);
+  background-size: 11px 100%;
+}
+[dir="rtl"] .types-packet .packet-picture {
+  padding: 7px 14px 7px 6px;
+  background-position: right;
 }
 .types-packet .packet-picture .plant {
-  max-width: 78px;
+  max-width: 62px;
 }
 .types-packet .packet-words {
   display: grid;
-  align-content: start;
-  gap: 4px;
+  align-content: center;
+  gap: 3px;
   min-width: 0;
-  min-height: 74px;
-  padding: 9px 11px 12px;
+  padding: 8px 10px 9px 12px;
+}
+[dir="rtl"] .types-packet .packet-words {
+  padding: 8px 12px 9px 10px;
+}
+.types-packet .packet-name {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+@media (max-width: 380px) {
+  .types-packet .packet-picture {
+    width: 62px;
+    padding: 6px 4px 6px 11px;
+  }
+  [dir="rtl"] .types-packet .packet-picture {
+    padding: 6px 11px 6px 4px;
+  }
+  .types-packet .packet-words,
+  [dir="rtl"] .types-packet .packet-words {
+    padding-inline: 9px 6px;
+  }
+  .types-packet .packet-name {
+    font-size: 16px;
+  }
 }
 .types-packet .packet-sample {
   white-space: normal;
@@ -1956,6 +1996,11 @@
     padding-block: 8px;
     font-size: 15.5px;
   }
+  /* A short value stands on the line of the row number, a long one begins at the top. */
+  .strip-cell {
+    align-content: center;
+    min-height: 38px;
+  }
   .modal-body {
     padding: 18px 16px 24px;
   }
@@ -1970,14 +2015,7 @@
     padding-inline: 16px;
   }
   .types-list ul {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr));
-    gap: 10px 8px;
-  }
-  .types-packet .packet-picture {
-    height: 78px;
-  }
-  .types-packet .packet-picture .plant {
-    max-width: 62px;
+    gap: 8px;
   }
   .share-line {
     flex-direction: column;
@@ -2054,10 +2092,15 @@
 .sheet .table-settings .inline:first-child .field {
   width: 100%;
 }
-.sheet .presets,
-.sheet .presets button {
+.sheet .presets {
   flex: 1;
+}
+/* Each as wide as its number: "100.000" needs more room than "100". */
+.sheet .presets button {
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 44px;
+  padding-inline: 4px;
 }
 .sheet .table-do {
   flex-wrap: nowrap;

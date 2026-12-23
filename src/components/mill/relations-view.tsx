@@ -13,6 +13,7 @@ import { keyOf, likelyParent, type LinkKind, linkProblem } from "@/lib/seedmill/
 import { type LinkReport, type Relation, relationsOf } from "@/lib/seedmill/relations";
 import type { SchemaSpec, TableSpec } from "@/lib/seedmill/types";
 import { useLocale } from "@/use-locale";
+import { Act } from "./act";
 import { run } from "./mill";
 import { Amount, NumberField } from "./number-field";
 
@@ -268,10 +269,10 @@ function LinkSettings({ schema, child, place, relation, report, stale, set, onSh
             <Table2 size={18} aria-hidden="true" />
             Show the column
           </button>
-          <button type="button" className="btn small" disabled={table.fields.length < 2} onClick={() => onUnlink(table.id, field.id)}>
+          <Act className="btn small" reason={table.fields.length < 2 && "A table needs at least one field."} onClick={() => onUnlink(table.id, field.id)}>
             <Unlink size={18} aria-hidden="true" />
             Remove the link
-          </button>
+          </Act>
         </div>
       </div>
     </>

@@ -32,7 +32,7 @@ async function templateThere(page: Page, name: string | RegExp): Promise<void> {
 async function saveThere(page: Page, name: string, template: string | RegExp): Promise<void> {
   await open(page, "/generator/", "classic");
   await templateThere(page, template);
-  await page.getByRole("button", { name: "Saved", exact: true }).click();
+  await page.getByRole("button", { name: "Save / open" }).click();
   const front = page.getByRole("dialog");
   await front.getByRole("textbox", { name: "Save the current schema as" }).fill(name);
   await front.getByRole("button", { name: "Save", exact: true }).click();
@@ -161,7 +161,7 @@ test("the same schema and seed give the same file in both designs, byte for byte
 
     await page.getByRole("button", { name: "Share", exact: true }).click();
     const link = await page.getByRole("dialog").getByRole("textbox", { name: "Link to this schema" }).inputValue();
-    await open(page, `/generator/${new URL(link).hash}`.replace("/generator/#", "/generator/?from=there#").replace(/\?from=there(#.*)$/, (_, hash: string) => hash), "new").catch(() => undefined);
+    // The link as the classic design makes it, opened by somebody who has chosen the new one.
     await page.goto("/privacy/?look=new-kept");
     await page.goto(`/generator/${new URL(link).hash}`);
     await shows(page, "new");

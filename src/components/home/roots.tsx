@@ -1,6 +1,7 @@
 "use client";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useId, useMemo, useState } from "react";
+import { NumberField } from "@/components/mill/number-field";
 import { Plant } from "@/components/plants/plant";
 import { t } from "@/i18n";
 import { formatCount } from "@/lib/format";
@@ -55,19 +56,7 @@ export function Roots({ seed, locale, rows, onLocale }: Props) {
               Row
             </label>
             <span className="stepper">
-              <input
-                id={`${id}-row`}
-                className="field numbers"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={rows}
-                value={picked}
-                onChange={(event) => {
-                  const next = Math.round(event.currentTarget.valueAsNumber);
-                  if (next >= 1) setPicked(Math.min(rows, next));
-                }}
-              />
+              <NumberField id={`${id}-row`} whole min={1} max={rows} value={row} onValue={(next) => next !== null && setPicked(next)} />
               <button type="button" className="icon-button" aria-label="Previous row" title="Previous row" disabled={row <= 1} onClick={() => setPicked(row - 1)}>
                 <ChevronUp size={22} aria-hidden="true" />
               </button>

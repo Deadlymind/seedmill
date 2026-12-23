@@ -5,7 +5,7 @@ import { Flower } from "@/components/plants/flower";
 import { t } from "@/i18n";
 import { isNameFault } from "@/lib/faults";
 import { rowCount } from "@/lib/format";
-import { checksumCode, gardenChecksum } from "@/lib/seedmill/checksum";
+import { CHECKED_ROWS, checksumCode, gardenChecksum } from "@/lib/seedmill/checksum";
 import { type CompiledSchema, MAX_ROWS, MAX_TABLES } from "@/lib/seedmill/compile";
 import { LOCALE_IDS, LOCALES } from "@/lib/seedmill/data/locales";
 import { changeTable } from "@/lib/seedmill/edit";
@@ -13,6 +13,7 @@ import { randomSeed } from "@/lib/seedmill/rng";
 import { renameTable } from "@/lib/seedmill/schema";
 import type { LocaleId, SchemaSpec, TableSpec } from "@/lib/seedmill/types";
 import { useLocale } from "@/use-locale";
+import { Act } from "./act";
 import { NumberField } from "./number-field";
 
 const PRESETS = [100, 1000, 10_000, 100_000, 1_000_000];
@@ -56,20 +57,20 @@ export function TableSettings({ schema, table, errors, set, onDuplicate, onDelet
         </span>
       </div>
       <div className="inline table-do">
-        <button type="button" className="btn small plain" aria-label="Duplicate the table" disabled={schema.tables.length >= MAX_TABLES} title={schema.tables.length >= MAX_TABLES ? "A schema can have at most 12 tables." : "Duplicate the table"} onClick={onDuplicate}>
+        <Act className="btn small plain" aria-label="Duplicate the table" title="Duplicate the table" reason={schema.tables.length >= MAX_TABLES && "A schema can have at most 12 tables."} onClick={onDuplicate}>
           <CopyPlus size={18} aria-hidden="true" />
           Duplicate
-        </button>
-        <button type="button" className="btn small plain" aria-label="Delete table" disabled={schema.tables.length < 2} title={schema.tables.length < 2 ? "A schema needs at least one table." : "Delete table"} onClick={onDelete}>
+        </Act>
+        <Act className="btn small plain" aria-label="Delete table" title="Delete table" reason={schema.tables.length < 2 && "A schema needs at least one table."} onClick={onDelete}>
           <Trash2 size={18} aria-hidden="true" />
           Delete
-        </button>
+        </Act>
       </div>
     </div>
   );
 }
 
-/** The seed and the flower that only this garden grows. Whoever has the same flower has the same rows. */
+/** The seed and the flower that grows from it. The flower is drawn from the first rows of every table, so more rows of the same garden keep it. */
 export function SeedSettings({ schema, grown, set }: { schema: SchemaSpec; grown: CompiledSchema; set: SetSchema }) {
   const lang = useLocale();
   const id = useId();
@@ -77,7 +78,7 @@ export function SeedSettings({ schema, grown, set }: { schema: SchemaSpec; grown
   const late = useDeferredValue(grown);
   const sum = useMemo(() => gardenChecksum(late.tables), [late]);
   const code = checksumCode(sum);
-  const flower = t("Flower of this garden, number {code}. Whoever has the same flower has the same rows.", { code });
+  const flower = t("Flower of this garden, number {code}. The same number means the same first {limit} rows in every table.", { code, limit: formatCount(CHECKED_ROWS) });
   return (
     <div className="seed-settings">
       <span className="work-flower" role="img" aria-label={flower} title={flower}>
