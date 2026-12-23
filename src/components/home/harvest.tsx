@@ -1,6 +1,7 @@
 "use client";
 import { ClipboardCopy, Download } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { run } from "@/components/mill/mill";
 import { harvest, useExport } from "@/components/mill/use-export";
 import { plural, t } from "@/i18n";
 import { copy, fileName, SendMenu, toast } from "@/kit";
@@ -51,28 +52,20 @@ export function Harvest({ schema, first, touched }: { schema: SchemaSpec; first:
   const empty = schema.tables[0].fields.length === 0;
   const rows = schema.tables[0].rows;
 
-  // The writers for nine formats only come along once somebody gets here.
+  // To pack a sample in nine formats takes longer than a blink, so the worker does it, once somebody gets here.
   useEffect(() => {
     if (!near || !touched || empty) return;
-    let active = true;
-    const wait = setTimeout(async () => {
-      const [{ estimateSize }, { compileSchema }] = await Promise.all([import("@/lib/seedmill/formats"), import("@/lib/seedmill/compile")]);
-      const { tables } = compileSchema(schema);
-      const sizes: Crop["sizes"] = {};
-      let exact = true;
-      for (const { id } of FORMATS) {
-        // One format at a time, so that the page can answer in between.
-        await new Promise((next) => setTimeout(next));
-        if (!active) return;
-        const size = estimateSize(tables, optionsFor(id));
-        sizes[id] = size.bytes;
-        exact &&= size.exact;
-      }
-      setCrop({ of: garden, sizes, exact });
+    const control = new AbortController();
+    const wait = setTimeout(() => {
+      run({ job: "sizes", schema, activeTable: 0, options: optionsFor("csv"), formats: FORMATS.map(({ id }) => id) }, { signal: control.signal }).then(
+        (all) => setCrop({ of: garden, sizes: Object.fromEntries(Object.entries(all).map(([id, one]) => [id, one.bytes])) as Crop["sizes"], exact: Object.values(all).every((one) => one.exact) }),
+        // The list stands there without new sizes then, and stays pale.
+        () => undefined,
+      );
     }, 250);
     return () => {
-      active = false;
       clearTimeout(wait);
+      control.abort();
     };
   }, [near, touched, empty, schema, garden]);
 

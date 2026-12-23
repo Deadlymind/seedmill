@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { type Column, type CompiledTable, compileSchema } from "../compile";
 import { defaultOptions, FIELD_TYPES } from "../fields";
 import { readSchema } from "../read";
-import { TEMPLATES, templateOf } from "../templates";
+import { GARDENS, TEMPLATES, templateOf } from "../templates";
 import type { FieldSpec, Options, SchemaSpec, Value } from "../types";
 import { DEFAULT_EXPORT_OPTIONS, estimateSize, type ExportOptions, fileExtension, type FormatId, generateOutput, normalizeExportOptions, type OutputReport } from "./index";
 import { checkTypeScript, excelText, joinBytes, readCsvCells, readCsvText, readXlsx, readXml, runTypeScript } from "./readers";
@@ -408,6 +408,19 @@ describe("a large garden", () => {
     const rows = (await parquetReadObjects({ file: bytes.buffer, compressors: { GZIP: (input: Uint8Array) => new Uint8Array(gunzipSync(input)) } })) as Record<string, unknown>[];
     check({ length: rows.length, at: (row) => Object.values(rows[row]).map((value, c) => (value instanceof Date ? (c === 5 ? value.toISOString().slice(0, 10) : value.toISOString().slice(0, 19).replace("T", " ")) : ((value ?? null) as Value))) });
   }, 60_000);
+
+  it("the size said beforehand is close for packed files too, with all tables in them", () => {
+    for (const { id, build } of GARDENS) {
+      const { tables } = compileSchema({ version: 1, seed: "size", locale: "en-US", tables: build().map((one) => ({ ...one, rows: one.rows * 5 })) });
+      for (const format of ["csv", "xlsx", "parquet"] as const) {
+        const options = { ...optionsFor(format), allTables: true };
+        const { bytes: said, exact } = estimateSize(tables, options);
+        expect(exact).toBe(false);
+        const real = write(tables, options).bytes.length;
+        expect(Math.abs(said - real) / real, `${id}, ${format}: ${said} for ${real}`).toBeLessThan(0.04);
+      }
+    }
+  }, 120_000);
 
   it("the size said beforehand is close to the size of the file", () => {
     for (const format of ["csv", "json", "sql", "xml", "typescript", "xlsx"] as const) {

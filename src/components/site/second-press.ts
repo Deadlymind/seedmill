@@ -56,8 +56,10 @@ export function useSecondPress(): void {
       }
     };
     const onClick = (event: MouseEvent) => {
-      // A click that comes from the keyboard or from the page itself has no count.
-      if (spare && event.detail > 0) stop(event);
+      // A click that comes from the keyboard or from the page itself has no count. The page clicks on a file that is
+      // ready, and that may be just between a press and its click.
+      if (!event.detail) return;
+      if (spare) stop(event);
       spare = false;
       down = false;
     };

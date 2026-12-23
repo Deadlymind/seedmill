@@ -28,7 +28,7 @@ import { RelationsPanel, RelationsView } from "./relations-view";
 import { ShareDialog } from "./share-dialog";
 import { SeedSettings, TableSettings } from "./table-settings";
 import { TypeRack } from "./type-rack";
-import { type HarvestPlan, useFormats, useHarvest } from "./use-harvest";
+import { type HarvestPlan, useHarvest } from "./use-harvest";
 import { planted, useWork, type View } from "./use-work";
 import { WeedsPanel } from "./weeds-panel";
 
@@ -456,32 +456,26 @@ type FileSideProps = { plan: HarvestPlan; options: ExportOptions; many: number; 
 
 /** The settings of the file, with the size it would have in every format. */
 function FileSide({ plan, ...props }: FileSideProps) {
-  const formats = useFormats();
-  const { tables, problems } = plan;
-  const { options } = props;
+  const { tables, problems, measure } = plan;
   const [sizes, setSizes] = useState<Partial<Record<FormatId, number>>>({});
   const [exact, setExact] = useState(true);
   useEffect(() => {
-    if (!formats || problems) return;
-    let active = true;
-    const wait = setTimeout(async () => {
-      const next: Partial<Record<FormatId, number>> = {};
-      let counted = true;
-      for (const { id } of FORMATS) {
-        // One format at a time, so that the page can answer in between.
-        await new Promise((go) => setTimeout(go));
-        if (!active) return;
-        const size = formats.estimateSize([...tables], { ...options, format: id });
-        next[id] = size.bytes;
-        counted &&= size.exact;
-      }
-      setSizes(next);
-      setExact(counted);
+    if (problems) return;
+    const control = new AbortController();
+    const wait = setTimeout(() => {
+      measure(FORMATS.map(({ id }) => id), control.signal).then(
+        (all) => {
+          setSizes(Object.fromEntries(Object.entries(all).map(([id, one]) => [id, one.bytes])) as Partial<Record<FormatId, number>>);
+          setExact(Object.values(all).every((one) => one.exact));
+        },
+        // The list of formats stands there without sizes then.
+        () => undefined,
+      );
     }, 250);
     return () => {
-      active = false;
       clearTimeout(wait);
+      control.abort();
     };
-  }, [formats, tables, problems, options]);
+  }, [measure, problems]);
   return <FileSettings {...props} sizes={problems ? {} : sizes} exact={exact} table={tables[0]} />;
 }

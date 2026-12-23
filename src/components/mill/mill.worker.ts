@@ -1,5 +1,5 @@
 // Everything that takes longer than a blink: whole files, checked keys, counted weeds.
-import { exportTables, type ExportOptions, generateOutput } from "@/lib/seedmill/formats";
+import { estimateSize, exportTables, type ExportOptions, type FormatId, generateOutput, type SizeEstimate } from "@/lib/seedmill/formats";
 import { csvField } from "@/lib/seedmill/formats/text";
 import { checkLink, type LinkReport, relationsOf } from "@/lib/seedmill/relations";
 import type { SchemaSpec, Value } from "@/lib/seedmill/types";
@@ -9,6 +9,8 @@ export type Job =
   | { job: "export"; schema: SchemaSpec; activeTable: number; options: ExportOptions }
   /** What was planted where, as a CSV file. */
   | { job: "answers"; schema: SchemaSpec }
+  /** How large the file would get in each of these formats. */
+  | { job: "sizes"; schema: SchemaSpec; activeTable: number; options: ExportOptions; formats: readonly FormatId[] }
   | { job: "links"; schema: SchemaSpec }
   | { job: "weeds"; schema: SchemaSpec };
 
@@ -25,6 +27,7 @@ export interface Harvested {
 export interface Results {
   export: Harvested;
   answers: Harvested;
+  sizes: Record<string, SizeEstimate>;
   links: LinkReport[];
   weeds: WeedCounts[];
 }
@@ -113,7 +116,16 @@ async function answerKey({ schema }: Extract<Job, { job: "answers" }>): Promise<
 async function work(job: Job): Promise<Results[Job["job"]]> {
   if (job.job === "export") return exportFile(job);
   if (job.job === "answers") return answerKey(job);
-  const { tables } = growGarden(job.schema);
+  const grown = growGarden(job.schema);
+  const { tables } = grown;
+  if (job.job === "sizes") {
+    return Object.fromEntries(
+      job.formats.map((format) => {
+        const options = { ...job.options, format };
+        return [format, estimateSize(exportTables(grown, job.activeTable, options), options)];
+      }),
+    );
+  }
   if (job.job === "links") return relationsOf(tables).map((relation) => checkLink(tables, relation));
   return tables.map((table) => countWeeds(table));
 }

@@ -3,7 +3,7 @@ import type { CompiledSchema, CompiledTable } from "../compile";
 import { parentsFirst } from "../relations";
 import type { Value } from "../types";
 import { codeNames, PRISMA_TAIL, prismaHead, prismaModels, prismaWriter, typescriptWriter } from "./code";
-import { type ExportOptions, isPacked, tableExtension } from "./options";
+import { type ExportOptions, formatOf, isPacked, tableExtension } from "./options";
 import { ParquetStream } from "./parquet";
 import { csvWriter, jsonWriter, sqlDrops, sqlTransaction, sqlWriter, xmlWriter, type TableWriter } from "./text";
 import { sheetNames, TOO_LARGE, XLSX_MAX_ROWS, XlsxStream, ZIP_DATE, ZIP_LIMIT, type SheetPlan } from "./xlsx";
@@ -250,25 +250,49 @@ function thinned(table: CompiledTable, rows: number): CompiledTable {
   return { ...table, ...thin, rows, createReader: () => thin };
 }
 
+/** Rows that follow each other, from the middle of a table. Neighbours are alike, and that decides how small they get packed. */
+function block(table: CompiledTable, rows: number, size = rows): CompiledTable {
+  if (table.rows <= rows) return table;
+  const reader = table.createReader();
+  const start = Math.floor((table.rows - Math.min(size, table.rows)) / 2);
+  const part = { row: (row: number) => reader.row(start + row), cell: (row: number, column: number) => reader.cell(start + row, column) };
+  return { ...table, ...part, rows, createReader: () => part };
+}
+
 export interface SizeEstimate {
   bytes: number;
   /** The size was counted, not estimated. */
   exact: boolean;
 }
 
+/** How much of every table is packed to see how large the whole gets. */
+const DENSE_ROWS = 4000;
+const DENSE_CELLS = 30_000;
+
 /** How large the finished file gets: counted for small ones, estimated from a sample for others. */
 export function estimateSize(tables: CompiledTable[], o: ExportOptions, sample = 1000): SizeEstimate {
   const rows = tables.reduce((sum, table) => sum + table.rows, 0);
   if (rows <= sample) return { bytes: bytesOf(generateOutput(tables, o)), exact: true };
-  const share = Math.max(50, Math.floor(sample / tables.length));
   const pack = isPacked(o, tables.length);
+  // What is packed gets denser the more has come before, so it takes a larger sample.
+  const dense = pack || formatOf(o.format).binary;
+  const columns = tables.reduce((sum, table) => sum + table.columns.length, 0);
+  const share = Math.max(50, dense ? Math.min(DENSE_ROWS, Math.floor(DENSE_CELLS / columns)) : Math.floor(sample / tables.length));
   const one = (table: CompiledTable, settings: OutputSettings = {}): number => bytesOf(pack ? packed([table], o, settings) : generateOutput([table], o, settings));
   // What is there without a single row: headers, definitions, the frame of a workbook.
   let bytes = bytesOf(generateOutput(tables, o, { rowLimit: 0 }));
   for (const table of tables) {
     if (!table.rows) continue;
-    const thin = thinned(table, share);
-    bytes += ((one(thin) - one(thin, { rowLimit: 0 })) / thin.rows) * table.rows;
+    const thin = dense ? block(table, share) : thinned(table, share);
+    const all = one(thin) - one(thin, { rowLimit: 0 });
+    bytes += all;
+    const left = table.rows - thin.rows;
+    if (!left) continue;
+    if (dense) {
+      // A dictionary stands in the file once. The difference between two samples is what more rows really take.
+      const half = block(table, Math.floor(share / 2), share);
+      bytes += ((all - (one(half) - one(half, { rowLimit: 0 }))) / (thin.rows - half.rows)) * left;
+    } else bytes += (all / thin.rows) * left;
   }
   return { bytes: Math.round(bytes), exact: false };
 }

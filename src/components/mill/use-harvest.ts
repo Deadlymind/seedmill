@@ -5,8 +5,9 @@ import { copy, toast } from "@/kit";
 import { formatBytes, formatCount } from "@/lib/format";
 import type { CompiledSchema, CompiledTable } from "@/lib/seedmill/compile";
 import type { SizeEstimate } from "@/lib/seedmill/formats";
-import { COPY_ROWS, type ExportOptions, fileExtension, type Format, formatOf } from "@/lib/seedmill/formats/options";
+import { COPY_ROWS, type ExportOptions, fileExtension, type Format, type FormatId, formatOf } from "@/lib/seedmill/formats/options";
 import type { SchemaSpec } from "@/lib/seedmill/types";
+import { run } from "./mill";
 import { canStreamToDisk, type ExportState, harvest, useExport } from "./use-export";
 
 type Formats = typeof import("@/lib/seedmill/formats");
@@ -43,6 +44,8 @@ export interface HarvestPlan {
   name: string;
   /** Null until it is known. */
   size: SizeEstimate | null;
+  /** How large the file gets in other formats, with the same settings. */
+  measure: (formats: readonly FormatId[], signal: AbortSignal) => Promise<Record<string, SizeEstimate>>;
   /** The size belongs to what stood here a moment ago. */
   stale: boolean;
   /** How many problems stand in the way. */
@@ -59,7 +62,8 @@ export interface HarvestPlan {
 
 /** What comes out of the garden: which rows, in which format, how large, and the ways out of here. */
 export function useHarvest(schema: SchemaSpec, grown: CompiledSchema, index: number, options: ExportOptions, toDisk: boolean): HarvestPlan {
-  const formats = useFormats();
+  // They have to be there before somebody presses "Copy": the clipboard does not wait for them.
+  useFormats();
   const { state, start, cancel } = useExport();
   const tables = useMemo(() => (options.allTables && grown.tables.length > 1 ? grown.tables : [grown.tables[index]]), [grown, index, options.allTables]);
   const rows = tables.reduce((sum, table) => sum + table.rows, 0);
@@ -70,12 +74,24 @@ export function useHarvest(schema: SchemaSpec, grown: CompiledSchema, index: num
   /** Stands for all that decides what is in the file. */
   const crop = useMemo(() => ({ tables, options }), [tables, options]);
   const [size, setSize] = useState<{ of: object; size: SizeEstimate } | null>(null);
+  // To pack a sample takes longer than a blink, so the worker does it.
+  const measure = useCallback((formats: readonly FormatId[], signal: AbortSignal) => run({ job: "sizes", schema, activeTable: index, options, formats }, { signal }), [schema, index, options]);
   useEffect(() => {
-    if (!formats || problems) return;
+    if (problems) return;
+    const control = new AbortController();
     // Not after every letter that somebody types.
-    const wait = setTimeout(() => setSize({ of: crop, size: formats.estimateSize([...crop.tables], crop.options) }), 160);
-    return () => clearTimeout(wait);
-  }, [formats, crop, problems]);
+    const wait = setTimeout(() => {
+      measure([options.format], control.signal).then(
+        (all) => setSize({ of: crop, size: all[options.format] }),
+        // Without a size the bar still says how many rows there will be.
+        () => undefined,
+      );
+    }, 160);
+    return () => {
+      clearTimeout(wait);
+      control.abort();
+    };
+  }, [measure, options.format, crop, problems]);
 
   // The news about a finished file is about that file. It goes when something else would come out.
   const [made, setMade] = useState<object | null>(null);
@@ -114,6 +130,7 @@ export function useHarvest(schema: SchemaSpec, grown: CompiledSchema, index: num
     rows,
     name,
     size: size && size.size,
+    measure,
     stale: size?.of !== crop,
     problems,
     state: shown,
