@@ -4,12 +4,13 @@ import { t } from "@/i18n";
 import { toast, useClassicWork, useDraft, useHistory } from "@/kit";
 import { diagnostic } from "@/lib/diagnostic";
 import { isolate } from "@/lib/format";
-import { classicWork, isCopy, type KeptWork, packWork, readWork, schemaText, type Work, workDraft, workThere } from "@/lib/kept";
+import { classicWork, isCopy, workDraft, workThere } from "@/lib/kept";
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions } from "@/lib/seedmill/formats/options";
 import { decodeSchema, normalizeSchema } from "@/lib/seedmill/schema";
 import { GARDENS, type SchemaTemplate, templateOf } from "@/lib/seedmill/templates";
 import type { SchemaSpec } from "@/lib/seedmill/types";
 import { growGarden } from "@/lib/seedmill/weeds";
+import { type KeptWork, packWork, readWork, schemaText } from "@/lib/work";
 
 export type View = "table" | "relations" | "weeds" | "file";
 
@@ -141,4 +142,3 @@ export function useWork() {
 }
 
 export type Bench = ReturnType<typeof useWork>;
-export type { Work };

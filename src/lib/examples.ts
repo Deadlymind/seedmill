@@ -41,5 +41,6 @@ export function optionLabel(type: string, value: string, label: string): string 
 
 export function pickerExample(example: string): string {
   if (example === "true / false" && locale() !== "en") return t("True / false");
-  return t(example);
+  // A long address takes a new line behind its sign, not in the middle of a word.
+  return t(example).replace("@", "@\u200b");
 }

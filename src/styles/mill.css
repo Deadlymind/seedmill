@@ -6,7 +6,7 @@
   display: grid;
   grid-template: "top top" auto "tabs tabs" auto "table side" auto "main side" minmax(300px, 1fr) "bar bar" auto / minmax(0, 1fr) calc(326px + var(--side));
   height: calc(100dvh - 72px);
-  min-height: 690px;
+  min-height: 600px;
 }
 /* Messages stand above the bar. */
 :root:has(.work) {
@@ -317,7 +317,17 @@
   background: linear-gradient(var(--sky) var(--horizon), var(--soil) var(--horizon));
 }
 .crop-corner::after {
-  left: 0;
+  left: calc(var(--side) * -1);
+}
+/* What stays on the left covers the margin of the page too: the columns pass behind it. */
+.crop-corner::before,
+.crop-count::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: 100%;
+  width: var(--side);
+  background: inherit;
 }
 .crop-head {
   position: absolute;
@@ -760,6 +770,9 @@
 .option .choices {
   width: 100%;
 }
+.option .choices label {
+  padding-inline: 7px;
+}
 .option .switch {
   min-height: 36px;
 }
@@ -993,7 +1006,7 @@
 .links-scroll {
   display: flex;
   height: 100%;
-  padding: 36px var(--side);
+  padding: 32px clamp(16px, 1.9vw, 40px);
   overflow: auto;
   scrollbar-color: var(--beet-quiet) var(--beet);
 }
@@ -1744,6 +1757,20 @@
   .work-files {
     margin-inline-end: -8px;
   }
+  .work-table,
+  .table-settings {
+    column-gap: 12px;
+  }
+  .table-settings .inline:first-child .field {
+    width: 142px;
+  }
+  .table-settings .rows {
+    width: 98px;
+  }
+  .presets button {
+    min-width: 36px;
+    padding-inline: 6px;
+  }
 }
 @media (max-width: 1079.98px) {
   /* The page runs on below the window. The bar with the file stays at hand. */
@@ -1863,17 +1890,19 @@
   .bar-what .field {
     width: 118px;
   }
+  .harvest-bar {
+    column-gap: 12px;
+  }
   .bar-size {
-    flex: 1 1 104px;
+    flex: 1 1 80px;
     text-align: end;
   }
   .bar-size p {
     font-size: 15px;
   }
+  /* The name of the file stands in the view of the file. */
   .bar-size strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: none;
   }
   .bar-do {
     gap: 8px;
@@ -1952,6 +1981,22 @@
   }
   .sheet .modal-head h2 {
     font-size: 22px;
+  }
+}
+/* Long words for the title need the line for themselves. */
+@media (max-width: 345px) {
+  .work-top {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .work-title {
+    display: contents;
+  }
+  .work-title h1 {
+    flex-basis: 100%;
+  }
+  .work-state {
+    flex: 1;
   }
 }
 /* The same settings inside a window: one below the other. */

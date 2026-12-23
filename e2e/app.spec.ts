@@ -241,8 +241,8 @@ test.describe("generator", () => {
     expect(file.text.charCodeAt(0)).toBe(0xfeff);
     expect(file.text.slice(1).split("\r\n")).toHaveLength(202);
     expect(file.text.replaceAll("\r\n", "")).not.toContain("\n");
-    const lines = (await shown.innerText()).split("\n");
-    expect(file.text.slice(1).split("\r\n").slice(0, lines.length)).toEqual(lines);
+    const lines = (await shown.innerText()).replaceAll("\r", "").split("\n");
+    expect(file.text.split("\r\n").slice(0, lines.length)).toEqual(lines);
     // The sizes on the labels are the sizes of the files.
     const label = page.locator(".formats label").filter({ hasText: "JSON" }).locator("small");
     await side(page).getByRole("radio", { name: /^JSON/ }).check({ force: true });
@@ -333,7 +333,7 @@ test.describe("generator", () => {
     await picture(page, "generator-open");
     await front.getByRole("button", { name: /Delete saved schema/ }).click();
     await expect(front.getByRole("button", { name: /^Grundschule/ })).toHaveCount(0);
-    await front.getByRole("button", { name: "Undo" }).click();
+    await page.locator(".k-toast").filter({ hasText: "Deleted" }).getByRole("button", { name: "Undo" }).last().click();
     await front.getByRole("button", { name: /^Grundschule/ }).click();
     await expect(tab(page, "pupils")).toBeVisible();
     await undo(page).click();
@@ -408,7 +408,7 @@ test.describe("generator", () => {
     const keys = [...counts.values()].reduce((sum, count) => sum + count, 0);
     expect(told).toContain(`All ${keys} keys lead to a row that exists.`);
     const none = 200 - counts.size;
-    expect(told).toContain(none ? `${none} of 200 rows of ⁨customers⁩ ha` : "Every row of ⁨customers⁩ has at least one.");
+    expect(told).toContain(none ? `${none} of 200 rows of customers ha` : "Every row of customers has at least one.");
   });
 
   test("weeds are planted, listed, and stand in the file where the answer key says", async ({ page }) => {
@@ -434,6 +434,11 @@ test.describe("generator", () => {
 
   test("a mistake is named, blocks the file, and can be found from the foot of the page", async ({ page }) => {
     await plant(page, "orders");
+    // Seven columns to the right: a long table has to be moved there first.
+    await grid(page).focus();
+    await page.keyboard.press("ArrowRight");
+    for (let step = 0; step < 6; step += 1) await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".strip-value")).toContainText("total");
     await packet(page, "total").click();
     const formula = side(page).getByRole("textbox", { name: "Formula" });
     await formula.fill("quantity * prise");
@@ -551,11 +556,12 @@ test.describe("on a phone", () => {
     for (const name of ["Relations", "Weeds", "File", "Table"]) {
       await show(page, name);
       await page.waitForTimeout(500);
+      // The checks move everything about, so the picture comes first.
+      await picture(page, `phone-${name.toLowerCase()}`, name !== "Table");
       expect(await overflow(page), name).toEqual([]);
       expect(await covered(page), name).toEqual([]);
       await inSight(page, download(page));
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await picture(page, `phone-${name.toLowerCase()}`, name !== "Table");
+      await open(page, "/generator/");
     }
     await page.getByRole("button", { name: "Add a field" }).first().tap();
     await picture(page, "phone-types");
@@ -564,7 +570,7 @@ test.describe("on a phone", () => {
 
 test.describe("in the dark", () => {
   test.use({ colorScheme: "dark" });
-  test("pictures of the other views", async ({ page }) => {
+  test("the other views hold too", async ({ page }) => {
     await plant(page, "shop");
     await show(page, "Relations");
     await page.getByRole("region", { name: "order_lines" }).getByRole("button", { name: "order_id" }).click();

@@ -54,7 +54,7 @@ export function FileView({ plan, options }: { plan: HarvestPlan; options: Export
         <section key={piece.name} aria-label={piece.name}>
           <h2>
             <span translate="no">{piece.name}</span>
-            <small translate="no">{format.binary || piece.rows <= LINES ? rowCount(piece.rows) : t("The first {number} rows of each table", { number: formatCount(LINES) })}</small>
+            <small translate="no">{format.binary || piece.rows <= LINES ? rowCount(piece.rows) : t("The first {number} rows", { number: formatCount(LINES) })}</small>
           </h2>
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: wide lines have to be scrolled with the keyboard */}
           <pre tabIndex={0} dir="ltr">

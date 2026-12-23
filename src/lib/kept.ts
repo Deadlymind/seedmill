@@ -6,10 +6,10 @@
 import { asideOf, fromClassic, readKey, removeKeys, writeKeys } from "@/kit";
 import { markOf } from "@/kit/classic";
 import { FIRST_GARDEN, readGarden, sameGarden } from "./garden";
-import { type ExportOptions, normalizeExportOptions } from "./seedmill/formats/options";
-import { newId, normalizeSchema, portableSchema } from "./seedmill/schema";
+import { newId, portableSchema } from "./seedmill/schema";
 import { BEDS } from "./seedmill/templates";
 import type { SchemaSpec } from "./seedmill/types";
+import { entryText, joinSaved, readSaved, readWork, type SavedSchema, schemaText, type Work } from "./work";
 
 /** The names of the drafts: the garden on the home page, and the work in the generator. */
 export const homeDraft = "home";
@@ -48,37 +48,6 @@ function putText(name: string, text: string | null): boolean {
   }
 }
 
-/** Everything the generator remembers between visits. */
-export interface Work {
-  schema: SchemaSpec;
-  activeTable: number;
-  exportOptions: ExportOptions;
-}
-/** The same as it is written down: without the ids, which are new on every visit. */
-export interface KeptWork {
-  schema: unknown;
-  activeTable: number;
-  exportOptions: ExportOptions;
-}
-
-export const packWork = ({ schema, activeTable, exportOptions }: Work): KeptWork => ({ schema: portableSchema(schema), activeTable, exportOptions });
-
-/** Whatever was kept, as work that opens. Null when there is no schema in it. */
-export function readWork(input: unknown): Work | null {
-  if (typeof input !== "object" || input === null) return null;
-  const { schema, activeTable, exportOptions } = input as Partial<Record<keyof KeptWork, unknown>>;
-  try {
-    const known = normalizeSchema(schema);
-    const table = typeof activeTable === "number" && Number.isInteger(activeTable) ? activeTable : 0;
-    return { schema: known, activeTable: Math.min(Math.max(0, table), known.tables.length - 1), exportOptions: normalizeExportOptions(exportOptions) };
-  } catch {
-    return null;
-  }
-}
-
-/** A schema as text: the same for the same schema, whatever ids it has in the page. */
-export const schemaText = (schema: SchemaSpec): string => JSON.stringify(portableSchema(schema));
-
 /** The classic design writes its work down even if nobody has changed anything. This is what it begins with. */
 const startThere = (): string => schemaText({ version: 1, seed: "seedmill", locale: "en-US", tables: BEDS[0].build() });
 
@@ -88,45 +57,12 @@ export function classicWork(): Work | null {
   return work && schemaText(work.schema) !== startThere() ? work : null;
 }
 
-export interface SavedSchema {
-  id: string;
-  name: string;
-  savedAt: number;
-  schema: unknown;
-  /** The mark of the version that came from the classic design. As long as it still fits, nobody has changed it here. */
-  from?: string;
-}
-
-function listIn(name: string): SavedSchema[] {
-  const input = readJson(name);
-  if (!Array.isArray(input)) return [];
-  return input.filter((item): item is SavedSchema => Boolean(item) && typeof item.id === "string" && typeof item.name === "string" && typeof item.savedAt === "number" && typeof item.schema === "object" && item.schema !== null);
-}
-
-const entryText = ({ name, schema }: SavedSchema): string => JSON.stringify([name, schema]);
-
-/** Puts what was saved in the classic design among the own entries, the newest first. */
-function joined(own: readonly SavedSchema[], news: readonly SavedSchema[]): SavedSchema[] {
-  const all = [...own];
-  for (const { id, name, savedAt, schema } of news) {
-    const one: SavedSchema = { id, name, savedAt, schema };
-    one.from = markOf(entryText(one));
-    const at = all.findIndex((mine) => mine.id === id);
-    if (at < 0) all.push(one);
-    // Somebody went on with it there and has not touched it here: the newer version takes its place.
-    else if (all[at].from === markOf(entryText(all[at]))) all[at] = one;
-    // Changed on both sides: both stay.
-    else if (entryText(all[at]) !== entryText(one)) all.push({ ...one, id: newId("s") });
-  }
-  return all.sort((a, b) => b.savedAt - a.savedAt);
-}
-
 /** The saved schemas of this design. What was saved in the classic design since the last look is taken over first. */
 export function listSaved(): SavedSchema[] {
-  const own = listIn(SAVED);
-  const { news, taken } = fromClassic(savedThere, listIn(CLASSIC_SAVED), entryText);
+  const own = readSaved(readJson(SAVED));
+  const { news, taken } = fromClassic(savedThere, readSaved(readJson(CLASSIC_SAVED)), entryText);
   if (!news.length) return own;
-  const all = joined(own, news);
+  const all = joinSaved(own, news, markOf);
   if (writeSaved(all)) taken();
   return all;
 }
@@ -163,9 +99,9 @@ export async function keptWork(): Promise<Kept> {
     work: tablesOf(readWork(work?.value)),
     other: readWork(aside?.value) !== null,
     home: garden !== null && !sameGarden(garden, FIRST_GARDEN),
-    saved: listIn(SAVED).map((one) => one.name),
+    saved: readSaved(readJson(SAVED)).map((one) => one.name),
     classicWork: tablesOf(readWork(readJson(CLASSIC_WORK))),
-    classicSaved: listIn(CLASSIC_SAVED).map((one) => one.name),
+    classicSaved: readSaved(readJson(CLASSIC_SAVED)).map((one) => one.name),
   };
 }
 
@@ -181,7 +117,7 @@ export async function clearWork(): Promise<() => Promise<void>> {
   return async () => {
     await writeKeys(everyKey.flatMap((key, index) => (values[index] === undefined ? [] : [[key, values[index]] as const])));
     names.forEach((name, index) => putText(name, texts[index]));
-    fromClassic(savedThere, listIn(CLASSIC_SAVED), entryText).taken();
+    fromClassic(savedThere, readSaved(readJson(CLASSIC_SAVED)), entryText).taken();
     const work = classicWork();
     if (work) fromClassic(workThere, [schemaText(work.schema)], String).taken();
   };

@@ -51,7 +51,7 @@ interface Node {
 /** Layers from left to right, or from top to bottom where there is little room. */
 export function arrange(tables: readonly PlanTable[], links: readonly PlanLink[], down = false): Plan {
   const width = down ? 160 : 216;
-  const between = down ? 62 : 104;
+  const between = down ? 62 : 96;
   const beside = down ? 18 : 26;
   const height = (table: PlanTable): number => HEAD + table.lines * LINE + FOOT;
   const outer = links.map((link, index) => ({ ...link, index })).filter((link) => link.child !== link.parent);

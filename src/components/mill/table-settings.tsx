@@ -72,7 +72,7 @@ export function TableSettings({ schema, table, set, onDuplicate, onDelete }: Tab
 export function SeedSettings({ schema, grown, set }: { schema: SchemaSpec; grown: CompiledSchema; set: SetSchema }) {
   const lang = useLocale();
   const id = useId();
-  const languages = useMemo(() => new Intl.DisplayNames(lang, { type: "language", languageDisplay: "standard" }), [lang]);
+  const languages = useMemo(() => new Intl.DisplayNames(lang, { type: "language", languageDisplay: "standard", style: "short" }), [lang]);
   const late = useDeferredValue(grown);
   const sum = useMemo(() => gardenChecksum(late.tables), [late]);
   const code = checksumCode(sum);
@@ -100,7 +100,7 @@ export function SeedSettings({ schema, grown, set }: { schema: SchemaSpec; grown
         <select id={`${id}-locale`} className="field" value={schema.locale} onChange={(event) => set({ ...schema, locale: event.currentTarget.value as LocaleId })}>
           {LOCALE_IDS.map((locale) => (
             <option key={locale} value={locale} translate="no">
-              {lang === "en" ? LOCALES[locale].label : (languages.of(locale) ?? LOCALES[locale].label)}
+              {languages.of(locale) ?? LOCALES[locale].label}
             </option>
           ))}
         </select>

@@ -14,7 +14,7 @@ describe("arrange", () => {
     const tables = [{ lines: 1 }, { lines: 2 }, { lines: 1 }, { lines: 3 }];
     const links = [link(1, 0), link(3, 1), link(3, 2)];
     const wide = arrange(tables, links);
-    expect(wide.boxes.map((box) => box.x)).toEqual([0, 320, 320, 640]);
+    expect(wide.boxes.map((box) => box.x)).toEqual([0, 312, 312, 624]);
     expect(separate(wide.boxes)).toBe(true);
     const tall = arrange(tables, links, true);
     const tops = tall.boxes.map((box) => box.y);

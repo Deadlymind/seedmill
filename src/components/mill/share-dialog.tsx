@@ -4,10 +4,11 @@ import { useId, useMemo, useState } from "react";
 import { plural, t } from "@/i18n";
 import { copy, save, toast } from "@/kit";
 import { formatCount, isolate } from "@/lib/format";
-import { listSaved, makeSaved, type SavedSchema, writeSaved } from "@/lib/kept";
+import { listSaved, makeSaved, writeSaved } from "@/lib/kept";
 import { encodeSchema, schemaToJson } from "@/lib/seedmill/schema";
 import type { SchemaSpec } from "@/lib/seedmill/types";
 import { siteConfig } from "@/lib/site";
+import type { SavedSchema } from "@/lib/work";
 import { useLocale } from "@/use-locale";
 import { closeModal, Modal } from "./modal";
 

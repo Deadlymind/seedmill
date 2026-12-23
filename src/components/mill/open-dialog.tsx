@@ -5,10 +5,11 @@ import { Plots } from "@/components/plants/plots";
 import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { isolate } from "@/lib/format";
-import { listSaved, type SavedSchema, writeSaved } from "@/lib/kept";
+import { listSaved, writeSaved } from "@/lib/kept";
 import { normalizeSchema } from "@/lib/seedmill/schema";
 import { BEDS, GARDENS, type SchemaTemplate } from "@/lib/seedmill/templates";
 import type { SchemaSpec } from "@/lib/seedmill/types";
+import type { SavedSchema } from "@/lib/work";
 import { useLocale } from "@/use-locale";
 import { closeModal, Modal } from "./modal";
 

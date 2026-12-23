@@ -12,7 +12,8 @@ export type Reading = { read: ReadResult } | { wrong: string } | null;
 /** Reads a schema while somebody types it. The reader itself only comes along when it is needed. */
 export function useReader(first: Source, firstRead: ReadResult | null) {
   const [source, setSource] = useState<Source>(first);
-  const [done, setDone] = useState<{ of: Source; reading: Reading }>({ of: first, reading: firstRead && { read: firstRead } });
+  // Text that nobody has read yet is read at once.
+  const [done, setDone] = useState<{ of: Source; reading: Reading }>(firstRead || !first.text.trim() ? { of: first, reading: firstRead && { read: firstRead } } : { of: { text: "" }, reading: null });
   useEffect(() => {
     if (done.of === source) return;
     let active = true;
