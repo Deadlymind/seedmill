@@ -1632,7 +1632,7 @@
 }
 .types-packet .packet-name {
   overflow-wrap: anywhere;
-  hyphens: auto;
+  hyphens: manual;
 }
 @media (max-width: 380px) {
   .types-packet .packet-picture {
