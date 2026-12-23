@@ -20,8 +20,6 @@ async function picture(page: Page, name: string, whole = false): Promise<void> {
   await page.evaluate(() => Promise.all(document.getAnimations().filter((one) => one.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY).map((one) => one.finished.catch(() => undefined))));
   await shoot(page, name, whole);
 }
-/** Long enough for the draft to be written. */
-const kept = (page: Page) => page.waitForTimeout(1100);
 
 const grid = (page: Page) => page.getByRole("grid");
 /** The packet at the head of a column. */
@@ -305,8 +303,8 @@ test.describe("generator", () => {
     const names = await heads(page);
     const first = await rowOf(page, 1);
     await page.getByRole("button", { name: "Save or share" }).click();
-    const window = page.getByRole("dialog", { name: "Save or share" });
-    const link = await window.getByRole("textbox", { name: "Link to this schema" }).inputValue();
+    const front = page.getByRole("dialog", { name: "Save or share" });
+    const link = await front.getByRole("textbox", { name: "Link to this schema" }).inputValue();
     expect(link).toMatch(/\/generator\/\?look=new#s=2\./);
     await picture(page, "generator-share");
     const other = await browser.newPage();
@@ -331,12 +329,12 @@ test.describe("generator", () => {
     await expect(toast(page, /Saved .*Nord.* in this browser/)).toBeVisible();
     await plant(page, "users");
     await page.getByRole("button", { name: "Open", exact: true }).click();
-    const window = page.getByRole("dialog", { name: "Open a garden" });
+    const front = page.getByRole("dialog", { name: "Open a garden" });
     await picture(page, "generator-open");
-    await window.getByRole("button", { name: /Delete saved schema/ }).click();
-    await expect(window.getByRole("button", { name: /^Grundschule/ })).toHaveCount(0);
-    await window.getByRole("button", { name: "Undo" }).click();
-    await window.getByRole("button", { name: /^Grundschule/ }).click();
+    await front.getByRole("button", { name: /Delete saved schema/ }).click();
+    await expect(front.getByRole("button", { name: /^Grundschule/ })).toHaveCount(0);
+    await front.getByRole("button", { name: "Undo" }).click();
+    await front.getByRole("button", { name: /^Grundschule/ }).click();
     await expect(tab(page, "pupils")).toBeVisible();
     await undo(page).click();
     await expect(tab(page, "users")).toBeVisible();
@@ -361,10 +359,10 @@ test.describe("generator", () => {
       data.setData("text/plain", text);
       document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
     }, "CREATE TABLE growers (\n  id SERIAL PRIMARY KEY,\n  full_name VARCHAR(80) NOT NULL,\n  email TEXT UNIQUE\n);\nCREATE TABLE parcels (\n  id UUID PRIMARY KEY,\n  grower_id INT NOT NULL REFERENCES growers (id),\n  crop TEXT CHECK (crop IN ('kale', 'leek')),\n  weight_kg DECIMAL(6,2)\n);");
-    const window = page.getByRole("dialog", { name: "Read a schema" });
-    await expect(window.getByText("grower_id")).toBeVisible();
+    const front = page.getByRole("dialog", { name: "Read a schema" });
+    await expect(front.getByText("grower_id")).toBeVisible();
     await picture(page, "generator-read");
-    await window.getByRole("button", { name: "Grow these tables" }).click();
+    await front.getByRole("button", { name: "Grow these tables" }).click();
     await expect(tab(page, "growers")).toBeVisible();
     await tab(page, "parcels").click();
     expect(await heads(page)).toEqual(["id", "grower_id", "crop", "weight_kg"]);
