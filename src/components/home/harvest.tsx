@@ -3,7 +3,7 @@ import { ClipboardCopy, Download } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { harvest, useExport } from "@/components/mill/use-export";
 import { plural, t } from "@/i18n";
-import { copy, fileName, SendMenu } from "@/kit";
+import { copy, fileName, SendMenu, toast } from "@/kit";
 import { diagnostic } from "@/lib/diagnostic";
 import { formatBytes, formatCount, formatDuration, rowCount } from "@/lib/format";
 import { useSeen } from "@/lib/hooks";
@@ -98,6 +98,16 @@ export function Harvest({ schema, first, touched }: { schema: SchemaSpec; first:
   const name = fileName("people", fileExtension(options));
   const job = { job: "export", schema, activeTable: 0, options } as const;
   const busy = state.status === "running";
+  const copyAll = () => {
+    if (rows > COPY_ROWS) {
+      toast.error(t("Copy works up to {limit} rows", { limit: formatCount(COPY_ROWS) }), { description: t("Download the file instead.") });
+      return;
+    }
+    const message = plural(rows, "Copied {number} row as {format}", "Copied {number} rows as {format}", { number: formatCount(rows), format: formatOf(format).label });
+    void harvest(job, name)
+      .then((file) => file.text())
+      .then((written) => copy(written, message));
+  };
   const sizeOf = (id: FormatId): string => {
     const bytes = sizes[id];
     if (empty || bytes === undefined) return "";
@@ -142,7 +152,7 @@ export function Harvest({ schema, first, touched }: { schema: SchemaSpec; first:
             {t(`Download ${formatOf(format).label}`)}
           </button>
           {formatOf(format).binary ? null : (
-            <button type="button" className="btn" disabled={empty || rows > COPY_ROWS} title={rows > COPY_ROWS ? t("Copy works up to {limit} rows", { limit: formatCount(COPY_ROWS) }) : undefined} onClick={() => void harvest(job, name).then((file) => file.text()).then((written) => copy(written, plural(rows, "Copied {number} row as {format}", "Copied {number} rows as {format}", { number: formatCount(rows), format: formatOf(format).label })))}>
+            <button type="button" className="btn" disabled={empty} aria-disabled={rows > COPY_ROWS || undefined} onClick={copyAll}>
               <ClipboardCopy size={18} aria-hidden="true" />
               Copy
             </button>

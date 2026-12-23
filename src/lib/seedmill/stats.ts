@@ -10,17 +10,22 @@ export interface ColumnStats {
   blank: number;
   /** Different values among those that were looked at. */
   different: number;
+  /** No value comes twice in the whole column. */
+  unique: boolean;
+  /** What is said here holds for every row: all were looked at, or the values leave no other way. */
+  sure: boolean;
   form:
     | { is: "empty" }
     /** A few values that come again and again, the most frequent one first. */
     | { is: "values"; values: { value: Value; count: number }[]; others: number }
     /** Numbers and dates on a scale from low to high. */
-    | { is: "scale"; of: "number" | "date" | "datetime" | "time"; low: number; high: number; middle: number; bins: number[] }
+    | { is: "scale"; of: "number" | "date" | "datetime" | "time"; low: number; high: number; middle: number; bins: number[]; /** Digits after the decimal sign, and whether zeros at the end are written. */ decimals?: number; fixed?: boolean }
     /** Texts, by their length. */
     | { is: "lengths"; low: number; high: number; bins: number[] };
 }
 
-export const LOOKED_ROWS = 1000;
+/** Enough for most tables of a test, and still only a few milliseconds for a column. */
+export const LOOKED_ROWS = 3000;
 const BINS = 24;
 /** Up to this many different values are shown one by one. */
 const FEW = 12;
@@ -66,27 +71,34 @@ export function columnStats(table: CompiledTable, index: number, limit = LOOKED_
     values.push(value);
     counts.set(value, (counts.get(value) ?? 0) + 1);
   }
-  const base = { looked, rows, blank, different: counts.size };
+  const whole = looked === rows;
+  const base = { looked, rows, blank, different: counts.size, unique: column.unique === true || (whole && counts.size === values.length), sure: whole };
   if (!values.length) return { ...base, form: { is: "empty" } };
+  /** Nothing else can come up in the rows that were not looked at. */
+  const known = whole || counts.size === (column.kind === "boolean" ? 2 : column.choices?.length);
 
   const scale = column.kind === "date" || column.kind === "datetime" || column.kind === "time" ? column.kind : column.kind === "datetimetz" ? "datetime" : ["integer", "bigint", "number"].includes(column.kind) ? "number" : null;
   // Things like "free, pro, team" and yes or no. Numbers belong on a scale, unless there are only a few of them.
   if (counts.size <= (scale ? 6 : FEW) && values.length >= counts.size * 2) {
     const sorted = [...counts].sort((a, b) => b[1] - a[1]).map(([value, count]) => ({ value, count }));
-    return { ...base, form: { is: "values", values: scale === "number" ? sorted.sort((a, b) => Number(a.value) - Number(b.value)) : sorted, others: 0 } };
+    return { ...base, sure: known, form: { is: "values", values: scale === "number" ? sorted.sort((a, b) => Number(a.value) - Number(b.value)) : sorted, others: 0 } };
   }
   if (scale) {
-    const places = values.map((value) => placeOf(value, column.kind)).filter((place) => !Number.isNaN(place)).sort((a, b) => a - b);
+    const places = values.map((value) => placeOf(value, column.kind)).filter((place) => !Number.isNaN(place));
     if (places.length) {
+      // A column that only counts up or down has its ends in the first and the last row.
+      const sure = whole || (blank === 0 && (places.every((place, at) => !at || place >= places[at - 1]) || places.every((place, at) => !at || place <= places[at - 1])));
+      places.sort((a, b) => a - b);
       const middle = places.length % 2 ? places[(places.length - 1) / 2] : (places[places.length / 2 - 1] + places[places.length / 2]) / 2;
-      return { ...base, form: { is: "scale", of: scale, low: places[0], high: places[places.length - 1], middle, bins: binsOf(places, scale === "number" && places.every(Number.isInteger)) } };
+      const decimals = scale === "number" && column.decimals !== undefined && column.decimals <= 3 ? column.decimals : undefined;
+      return { ...base, sure, form: { is: "scale", of: scale, low: places[0], high: places[places.length - 1], middle, bins: binsOf(places, scale === "number" && places.every(Number.isInteger)), decimals, fixed: column.fixed } };
     }
   }
   const most = [...counts].sort((a, b) => b[1] - a[1]);
   // A long list with favourites: the first twelve, and the rest together.
   if (counts.size <= 60 && values.length >= counts.size * 4) {
     const shown = most.slice(0, FEW);
-    return { ...base, form: { is: "values", values: shown.map(([value, count]) => ({ value, count })), others: values.length - shown.reduce((sum, [, count]) => sum + count, 0) } };
+    return { ...base, sure: known, form: { is: "values", values: shown.map(([value, count]) => ({ value, count })), others: values.length - shown.reduce((sum, [, count]) => sum + count, 0) } };
   }
   const lengths = values.map((value) => String(value).length).sort((a, b) => a - b);
   return { ...base, form: { is: "lengths", low: lengths[0], high: lengths[lengths.length - 1], bins: binsOf(lengths, true) } };

@@ -58,8 +58,9 @@ export function RelationsView({ schema, tables, selected, onLink, onTable, onAdd
   return (
     <div className="links-ground">
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a wide plan has to be scrolled with the keyboard */}
-      <div className="links-scroll" tabIndex={0} role="group" aria-label="Plan of the tables">
-        <div className="links-plan" dir="ltr" style={{ width: plan.width, height: plan.height }}>
+      {/* Parents stand at the left in every language, and the view begins with them. */}
+      <div className="links-scroll" dir="ltr" tabIndex={0} role="group" aria-label="Plan of the tables">
+        <div className="links-plan" style={{ width: plan.width, height: plan.height }}>
           <svg width={plan.width} height={plan.height} aria-hidden="true" focusable="false">
             {relations.map((one, index) => {
               const line = plan.lines[index];

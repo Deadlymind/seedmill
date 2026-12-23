@@ -1,4 +1,10 @@
 /* Buttons, fields, choices, sheets and seed packets: what more than one page uses. */
+/* A double click on a button marks no text around it. */
+button,
+.btn {
+  user-select: none;
+  -webkit-user-select: none;
+}
 .btn {
   display: inline-flex;
   align-items: center;
@@ -23,7 +29,9 @@
 .btn:active:not(:disabled) {
   background: var(--line);
 }
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"],
+.btn[aria-disabled="true"]:hover {
   border-style: dashed;
   background: transparent;
   color: var(--muted);
@@ -158,7 +166,8 @@ textarea.field {
   line-height: 1.5;
   resize: vertical;
 }
-.field[aria-invalid="true"] {
+.field[aria-invalid="true"],
+.choices[aria-invalid="true"] {
   border-color: var(--radish-ink);
   box-shadow: inset 0 0 0 1px var(--radish-ink);
 }
@@ -457,4 +466,13 @@ select.field option {
   width: var(--plant);
   height: var(--plant);
   margin-inline: auto;
+}
+
+/* A field for a number, and what it says about one that does not fit */
+.number {
+  display: grid;
+  min-width: 0;
+}
+.number-note:not(:empty) {
+  padding-block-start: 4px;
 }

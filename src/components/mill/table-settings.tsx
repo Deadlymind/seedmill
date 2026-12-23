@@ -3,6 +3,7 @@ import { CopyPlus, Dices, Trash2 } from "lucide-react";
 import { useDeferredValue, useId, useMemo, useRef } from "react";
 import { Flower } from "@/components/plants/flower";
 import { t } from "@/i18n";
+import { isNameFault } from "@/lib/faults";
 import { rowCount } from "@/lib/format";
 import { checksumCode, gardenChecksum } from "@/lib/seedmill/checksum";
 import { type CompiledSchema, MAX_ROWS, MAX_TABLES } from "@/lib/seedmill/compile";
@@ -17,10 +18,10 @@ import { NumberField } from "./number-field";
 const PRESETS = [100, 1000, 10_000, 100_000, 1_000_000];
 
 type SetSchema = (next: SchemaSpec, label?: string) => void;
-type TableProps = { schema: SchemaSpec; table: TableSpec; set: SetSchema; onDuplicate: () => void; onDelete: () => void };
+type TableProps = { schema: SchemaSpec; table: TableSpec; /** What is wrong with the table itself. */ errors: readonly string[]; set: SetSchema; onDuplicate: () => void; onDelete: () => void };
 
 /** The name of the open table and how many rows it gets. */
-export function TableSettings({ schema, table, set, onDuplicate, onDelete }: TableProps) {
+export function TableSettings({ schema, table, errors, set, onDuplicate, onDelete }: TableProps) {
   const lang = useLocale();
   const id = useId();
   const short = useMemo(() => new Intl.NumberFormat(lang, { notation: "compact" }), [lang]);
@@ -39,7 +40,7 @@ export function TableSettings({ schema, table, set, onDuplicate, onDelete }: Tab
         <label className="label" htmlFor={`${id}-name`}>
           Table name
         </label>
-        <input id={`${id}-name`} className="field" dir="auto" maxLength={64} spellCheck={false} autoComplete="off" autoCapitalize="off" value={table.name} onChange={(event) => rename(event.currentTarget.value)} onBlur={() => (typing.current = null)} />
+        <input id={`${id}-name`} className="field" dir="auto" maxLength={64} spellCheck={false} autoComplete="off" autoCapitalize="off" value={table.name} aria-invalid={errors.some(isNameFault) || undefined} onChange={(event) => rename(event.currentTarget.value)} onBlur={() => (typing.current = null)} />
       </div>
       <div className="inline">
         <label className="label" htmlFor={`${id}-rows`}>

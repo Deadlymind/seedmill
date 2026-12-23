@@ -1,7 +1,8 @@
 "use client";
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef } from "react";
+import { NumberField } from "@/components/mill/number-field";
 import { t } from "@/i18n";
-import { formatBytes, formatCount, rowCount } from "@/lib/format";
+import { formatBytes, rowCount } from "@/lib/format";
 import { FEWEST_ROWS, MOST_ROWS, ROWS_PER_TURN } from "@/lib/garden";
 import { calm } from "@/lib/hooks";
 import { useLocale } from "@/use-locale";
@@ -10,7 +11,7 @@ const PADDLES = 12;
 const SPOKES = 6;
 const clamp = (rows: number) => Math.min(MOST_ROWS, Math.max(FEWEST_ROWS, rows));
 
-/** The mill wheel. A turn sows a thousand rows, a turn back takes them out again. */
+/** The mill wheel. A turn sows a thousand rows, a turn back takes them out again. The number in its hub can be typed. */
 export function Wheel({ rows, bytes, onRows }: { rows: number; bytes: number | null; onRows: (rows: number) => void }) {
   useLocale();
   const wheel = useRef<HTMLDivElement>(null);
@@ -56,6 +57,11 @@ export function Wheel({ rows, bytes, onRows }: { rows: number; bytes: number | n
     onRows(clamp(rows + step));
   };
 
+  const type = (next: number) => {
+    cancelAnimationFrame(spin.current);
+    onRows(next);
+  };
+
   const turnOnce = () => {
     cancelAnimationFrame(spin.current);
     const from = latest.current.rows;
@@ -77,44 +83,48 @@ export function Wheel({ rows, bytes, onRows }: { rows: number; bytes: number | n
   const size = bytes === null ? t("counting") : t("{size} as CSV", { size: formatBytes(bytes) });
   return (
     <div className="mill">
-      <div
-        ref={wheel}
-        className="wheel"
-        role="slider"
-        tabIndex={0}
-        aria-label="Rows"
-        aria-orientation="vertical"
-        aria-valuemin={FEWEST_ROWS}
-        aria-valuemax={MOST_ROWS}
-        aria-valuenow={rows}
-        aria-valuetext={`${rowCount(rows)}, ${size}`}
-        onPointerDown={grab}
-        onPointerMove={pull}
-        onPointerUp={release}
-        onPointerCancel={release}
-        onKeyDown={press}
-      >
-        <svg viewBox="-150 -150 300 300" aria-hidden="true" style={{ rotate: `${(rows / ROWS_PER_TURN) * 360}deg` }}>
-          <g className="wheel-paddles">
-            {Array.from({ length: PADDLES }, (_, i) => (
-              <path key={i} d="M-11 -147H9L12 -112H-9Z" transform={`rotate(${(i * 360) / PADDLES})`} />
-            ))}
-          </g>
-          <g className="wheel-spokes">
-            {Array.from({ length: SPOKES }, (_, i) => (
-              <path key={i} d="M0 -118V-60" transform={`rotate(${(i * 360) / SPOKES})`} />
-            ))}
-          </g>
-          <circle className="wheel-rim" r="116" />
-          <circle className="wheel-line" r="116" />
-          <circle className="wheel-knob" cx="0" cy="-116" r="17" />
-          <circle className="wheel-pin" cx="0" cy="-116" r="5" />
-        </svg>
-        <span className="wheel-hub" translate="no">
-          <span className="wheel-count display">{formatCount(rows)}</span>
-          <span>{t("rows")}</span>
-          <span className="wheel-size">{size}</span>
-        </span>
+      <div className="wheel-frame">
+        <div
+          ref={wheel}
+          className="wheel"
+          role="slider"
+          tabIndex={0}
+          aria-label="Rows"
+          aria-orientation="vertical"
+          aria-valuemin={FEWEST_ROWS}
+          aria-valuemax={MOST_ROWS}
+          aria-valuenow={rows}
+          aria-valuetext={`${rowCount(rows)}, ${size}`}
+          onPointerDown={grab}
+          onPointerMove={pull}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onKeyDown={press}
+        >
+          <svg viewBox="-150 -150 300 300" aria-hidden="true" style={{ rotate: `${(rows / ROWS_PER_TURN) * 360}deg` }}>
+            <g className="wheel-paddles">
+              {Array.from({ length: PADDLES }, (_, i) => (
+                <path key={i} d="M-11 -147H9L12 -112H-9Z" transform={`rotate(${(i * 360) / PADDLES})`} />
+              ))}
+            </g>
+            <g className="wheel-spokes">
+              {Array.from({ length: SPOKES }, (_, i) => (
+                <path key={i} d="M0 -118V-60" transform={`rotate(${(i * 360) / SPOKES})`} />
+              ))}
+            </g>
+            <circle className="wheel-rim" r="116" />
+            <circle className="wheel-line" r="116" />
+            <circle className="wheel-knob" cx="0" cy="-116" r="17" />
+            <circle className="wheel-pin" cx="0" cy="-116" r="5" />
+          </svg>
+        </div>
+        <div className="wheel-hub">
+          <NumberField className="wheel-count" label="Rows" grouped whole min={FEWEST_ROWS} max={MOST_ROWS} value={rows} onValue={(next) => next !== null && type(next)} />
+          <span translate="no">{t("rows")}</span>
+          <span className="wheel-size" translate="no">
+            {size}
+          </span>
+        </div>
       </div>
       <button type="button" className="btn" onClick={turnOnce} disabled={rows >= MOST_ROWS}>
         Turn the wheel once

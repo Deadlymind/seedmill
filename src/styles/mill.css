@@ -8,9 +8,9 @@
   height: calc(100dvh - 72px);
   min-height: 600px;
 }
-/* Messages stand above the bar. */
+/* Messages stand above the bar, which measures itself. */
 :root:has(.work) {
-  --k-toast-bottom: 96px;
+  --k-toast-bottom: calc(var(--bar, 78px) + 14px);
 }
 
 .inline {
@@ -796,13 +796,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.number {
-  display: grid;
-  min-width: 0;
-}
-.number-note:not(:empty) {
-  padding-block-start: 4px;
-}
 .work-table .number-note:not(:empty) {
   position: absolute;
   z-index: 6;
@@ -1405,6 +1398,9 @@
 .bar-size strong + span {
   color: var(--muted);
 }
+.bar-short {
+  display: none;
+}
 .bar-news {
   display: flex;
   align-items: center;
@@ -1416,8 +1412,12 @@
   flex: 0 1 auto;
   min-width: 0;
 }
-.bar-news svg {
+.bar-news > svg {
   flex: none;
+}
+.bar-news .btn {
+  flex: none;
+  white-space: nowrap;
 }
 .bar-run {
   display: grid;
@@ -1787,8 +1787,25 @@
   .work-set {
     display: inline-flex;
   }
+  /* Between what stands above and the bar, so that the strip with the chosen cell is in sight. */
+  .work {
+    --above: 280px;
+  }
   .work-main {
-    height: clamp(400px, 64dvh, 720px);
+    height: clamp(360px, calc(100dvh - var(--above) - var(--bar, 121px)), 760px);
+  }
+  /* The settings of these two begin below. Their first lines show that there is more. */
+  .work[data-view="weeds"] .work-main {
+    height: clamp(340px, calc(100dvh - var(--above) - var(--bar, 121px) - 60px), 640px);
+  }
+  .work[data-view="relations"] .work-main {
+    height: clamp(300px, calc(100dvh - var(--above) - var(--bar, 121px) + 10px), 640px);
+  }
+  /* On a low screen the page has to move for it. Once a cell is chosen, the strip comes along. */
+  .strip[data-chosen] {
+    position: sticky;
+    z-index: 4;
+    bottom: var(--bar, 121px);
   }
   /* A finger that has reached the end of the table goes on with the page. */
   .crop {
@@ -1849,8 +1866,11 @@
   }
 }
 @media (max-width: 700px) {
-  :root:has(.work) {
-    --k-toast-bottom: 158px;
+  .bar-long {
+    display: none;
+  }
+  .bar-short {
+    display: inline;
   }
   .work-title {
     flex: 1;

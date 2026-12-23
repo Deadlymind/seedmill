@@ -175,8 +175,14 @@ export function Workspace() {
     const wrong = grown.tables[at];
     if (!wrong) return;
     setView("table");
-    choose(schema.tables[at].id, wrong.errors[0]?.fieldId ?? null);
-    if (!wide) setFront({ is: wrong.errors.length ? "packet" : "table" });
+    // The table first: without a name of its own nothing can refer to it.
+    choose(schema.tables[at].id, wrong.tableErrors.length ? null : wrong.errors[0].fieldId);
+    if (!wide) setFront({ is: wrong.tableErrors.length ? "table" : "packet" });
+    // The cursor waits in the field that has to change.
+    requestAnimationFrame(() => {
+      const marked = [...document.querySelectorAll<HTMLElement>('.work [aria-invalid="true"], .sheet [aria-invalid="true"]')].find((one) => one.getClientRects().length);
+      (marked?.querySelector<HTMLElement>(":checked") ?? marked ?? document.querySelector<HTMLElement>(".back-head .btn"))?.focus();
+    });
   };
 
   // Files and pasted texts from anywhere on the page.
@@ -323,7 +329,7 @@ export function Workspace() {
 
       {view === "table" ? (
         <div className="work-table">
-          <TableSettings schema={schema} table={table} set={set} onDuplicate={copyTable} onDelete={dropTable} />
+          <TableSettings schema={schema} table={table} errors={tableErrors} set={set} onDuplicate={copyTable} onDelete={dropTable} />
           <button type="button" className="btn small work-set" onClick={() => setFront({ is: "table" })}>
             <Settings2 size={18} aria-hidden="true" />
             Table and seed
@@ -332,12 +338,7 @@ export function Workspace() {
             <Plus size={18} aria-hidden="true" />
             Add a field
           </button>
-          {tableErrors.map((error) => (
-            <p key={error} className="problem" role="alert">
-              <CircleAlert size={19} aria-hidden="true" />
-              <span translate="no">{diagnostic(error)}</span>
-            </p>
-          ))}
+          <TableProblems errors={tableErrors} />
         </div>
       ) : null}
 
@@ -386,7 +387,8 @@ export function Workspace() {
       {front?.is === "types" ? <TypeRack title={front.change ? "Change field type" : "Add a field"} current={front.change ? table.fields.find((one) => one.id === front.change)?.type : undefined} onClose={close("types")} onPick={(type) => (front.change ? change(type, front.change) : add(type))} /> : null}
       {front?.is === "table" ? (
         <Modal title="Table and seed" className="sheet" onClose={close("table")}>
-          <TableSettings schema={schema} table={table} set={set} onDuplicate={copyTable} onDelete={dropTable} />
+          <TableProblems errors={tableErrors} />
+          <TableSettings schema={schema} table={table} errors={tableErrors} set={set} onDuplicate={copyTable} onDelete={dropTable} />
           <SeedSettings schema={schema} grown={grown} set={set} />
         </Modal>
       ) : null}
@@ -397,6 +399,16 @@ export function Workspace() {
       ) : null}
     </div>
   );
+}
+
+/** What is wrong with the open table itself: its name or how many rows it has. */
+function TableProblems({ errors }: { errors: readonly string[] }) {
+  return errors.map((error) => (
+    <p key={error} className="problem" role="alert">
+      <CircleAlert size={19} aria-hidden="true" />
+      <span translate="no">{diagnostic(error)}</span>
+    </p>
+  ));
 }
 
 type FilesProps = { look: string; onOpen: () => void; onRead: () => void; onShare: () => void };
@@ -438,23 +450,28 @@ function FileSide({ plan, ...props }: FileSideProps) {
   const { tables, problems } = plan;
   const { options } = props;
   const [sizes, setSizes] = useState<Partial<Record<FormatId, number>>>({});
+  const [exact, setExact] = useState(true);
   useEffect(() => {
     if (!formats || problems) return;
     let active = true;
     const wait = setTimeout(async () => {
       const next: Partial<Record<FormatId, number>> = {};
+      let counted = true;
       for (const { id } of FORMATS) {
         // One format at a time, so that the page can answer in between.
         await new Promise((go) => setTimeout(go));
         if (!active) return;
-        next[id] = formats.estimateSize([...tables], { ...options, format: id }).bytes;
+        const size = formats.estimateSize([...tables], { ...options, format: id });
+        next[id] = size.bytes;
+        counted &&= size.exact;
       }
       setSizes(next);
+      setExact(counted);
     }, 250);
     return () => {
       active = false;
       clearTimeout(wait);
     };
   }, [formats, tables, problems, options]);
-  return <FileSettings {...props} sizes={problems ? {} : sizes} table={tables[0]} />;
+  return <FileSettings {...props} sizes={problems ? {} : sizes} exact={exact} table={tables[0]} />;
 }

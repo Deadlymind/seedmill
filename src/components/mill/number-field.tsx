@@ -20,6 +20,8 @@ type Props = {
   label?: string;
   describedBy?: string;
   className?: string;
+  /** Digits stand in groups as long as nobody types here. */
+  grouped?: boolean;
 };
 
 /** Without groups of digits, so that nobody has to type around them. With the decimal sign of the language. */
@@ -29,14 +31,15 @@ const print = (value: number | null): string => (value === null ? "" : String(va
  * A field for a number. What somebody types stays as it is while they type, and only numbers that fit are used.
  * On leaving, the field shows the number that is in use, and says so when that is another one.
  */
-export function NumberField({ id, value, onValue, empty = false, whole = false, min = -Infinity, max = Infinity, placeholder, label, describedBy, className = "" }: Props) {
+export function NumberField({ id, value, onValue, empty = false, whole = false, min = -Infinity, max = Infinity, placeholder, label, describedBy, className = "", grouped = false }: Props) {
   useLocale();
   const own = useId();
   const [text, setText] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [here, setHere] = useState(false);
 
   const read = (typed: string): number | null => {
-    const number = readNumber(typed, locale());
+    const number = readNumber(typed, locale(), whole);
     return number === null ? null : whole ? Math.trunc(number) : number;
   };
   const fits = (number: number): boolean => number >= min && number <= max;
@@ -50,7 +53,10 @@ export function NumberField({ id, value, onValue, empty = false, whole = false, 
       if (typed.trim() !== print(value)) setNote(t("That is no number, so {value} stays.", { value: print(value) || "–" }));
       return;
     }
-    if (fits(number)) return;
+    if (fits(number)) {
+      if (number !== readNumber(typed, locale(), whole)) setNote(t("Only whole numbers fit here, so {value} is used.", { value: numeral(number) }));
+      return;
+    }
     onValue(Math.min(max, Math.max(min, number)));
     setNote(say(number));
   };
@@ -84,7 +90,7 @@ export function NumberField({ id, value, onValue, empty = false, whole = false, 
         aria-label={label}
         aria-describedby={[describedBy, note ? `${own}-note` : ""].filter(Boolean).join(" ") || undefined}
         placeholder={placeholder}
-        value={text ?? print(value)}
+        value={text ?? (grouped && !here && value !== null ? numeral(value) : print(value))}
         onChange={(event) => {
           const typed = event.currentTarget.value;
           setText(typed);
@@ -97,9 +103,16 @@ export function NumberField({ id, value, onValue, empty = false, whole = false, 
           if (number !== null && fits(number) && number !== value) onValue(number);
         }}
         onKeyDown={step}
+        onFocus={(event) => {
+          setHere(true);
+          // The digits move when their groups go. All of them are chosen then, ready to be typed over.
+          const field = event.currentTarget;
+          if (grouped) requestAnimationFrame(() => field.select());
+        }}
         onBlur={() => {
           if (text !== null) settle(text);
           setText(null);
+          setHere(false);
         }}
       />
       <span id={`${own}-note`} className="number-note wrong" role="status">

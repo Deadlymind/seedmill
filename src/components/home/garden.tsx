@@ -38,6 +38,18 @@ function useSize(meter: CsvMeter, rows: number): number | null {
   return size?.meter === meter ? size.bytes : null;
 }
 
+/** Leads to the generator. It is as wide as the longer of its two names, so nothing moves when the first packet is sown. */
+function WayIn({ address, touched }: { address: string; touched: boolean }) {
+  return (
+    <Link className="btn main" href={address}>
+      <span className="either">
+        <span data-off={touched ? "" : undefined}>Open the generator</span>
+        <span data-off={touched ? undefined : ""}>Open this garden</span>
+      </span>
+    </Link>
+  );
+}
+
 /** The page's product at work: a rack of packets, a bed that grows real rows, and what comes out of it. */
 export function HomeGarden({ first }: { first: FirstHarvest }) {
   const say = useSay();
@@ -111,9 +123,7 @@ export function HomeGarden({ first }: { first: FirstHarvest }) {
         <div className="hero-side">
           <p>Sow a packet for each column. Names, mail addresses, dates and prices grow row by row in this browser tab, and the same seed always grows the same rows.</p>
           <p className="row">
-            <Link className="btn main" href={address}>
-              {touched ? "Open this garden" : "Open the generator"}
-            </Link>
+            <WayIn address={address} touched={touched} />
             <a className="btn" href="#paste">
               Paste a schema
             </a>
@@ -126,9 +136,7 @@ export function HomeGarden({ first }: { first: FirstHarvest }) {
         <Bed garden={garden} table={table} young={young} fresh={fresh} gap={gap} onPull={pull} />
         <Wheel rows={rows} bytes={sown.length ? bytes : 0} onRows={mill} />
         <p className="bed-foot">
-          <Link className="btn main" href={address}>
-            {touched ? "Open this garden" : "Open the generator"}
-          </Link>
+          <WayIn address={address} touched={touched} />
         </p>
       </section>
       <Roots seed={seed} locale={locale} rows={rows} onLocale={(next) => set((now) => ({ ...now, locale: next }))} />

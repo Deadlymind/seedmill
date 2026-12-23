@@ -30,7 +30,7 @@ export function SeedLabel({ seed, sum, onSeed }: { seed: string; sum: number; on
           New seed
         </button>
         {seed === FIRST_GARDEN.seed ? (
-          <p>Same seed, same flower, same rows. Change it and come back.</p>
+          <p>The same garden always grows this flower and these rows. Change the seed and come back.</p>
         ) : (
           <p>
             <button type="button" className="linklike" onClick={() => onSeed(FIRST_GARDEN.seed, false)}>

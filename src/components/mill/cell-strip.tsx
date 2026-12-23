@@ -75,7 +75,7 @@ export function CellStrip({ spec, tables, index, cell, onCell, onFollow }: Props
   }, [search, tables, onFollow]);
 
   return (
-    <div className="strip" role="group" aria-label="Chosen cell">
+    <div className="strip" role="group" aria-label="Chosen cell" data-chosen={at ? "" : undefined}>
       <label className="strip-row">
         <span>Row</span>
         <NumberField empty whole min={1} max={Math.max(1, table.rows)} value={at ? at.row + 1 : null} placeholder="1" onValue={(row) => row !== null && table.rows > 0 && onCell({ row: row - 1, column: cell?.column ?? 0 })} />
@@ -122,6 +122,5 @@ export function CellStrip({ spec, tables, index, cell, onCell, onFollow }: Props
 /** What a weed changed. */
 export function weedWords(weed: Weed, decimals?: number): string {
   if (weed.kind === "doubled") return t("The same as row {row}.", { row: formatCount((weed.of ?? 0) + 1) });
-  if (weed.kind === "broken") return t("Here stood {value}, which leads to a row.", { value: isolate(cellText(weed.before, decimals)) });
-  return t("Here stood {value}.", { value: isolate(cellText(weed.before, decimals)) });
+  return t("Before: {value}", { value: isolate(cellText(weed.before, decimals)) });
 }

@@ -43,4 +43,10 @@ describe("readNumber", () => {
     // Four digits after the sign cannot be a group.
     expect(readNumber("1,0005", "en")).toBe(1.0005);
   });
+  it("groups digits where only whole numbers make sense, in every language", () => {
+    for (const lang of ["en", "de", "fr", "ja"]) for (const text of ["1.500", "1,500", "1 500", "1500", "1'500"]) expect(readNumber(text, lang, true), `${text} in ${lang}`).toBe(1500);
+    expect(readNumber("12.5", "en", true)).toBe(12.5);
+    expect(readNumber("0.500", "en", true)).toBe(0.5);
+    expect(readNumber("1.500", "en")).toBe(1.5);
+  });
 });

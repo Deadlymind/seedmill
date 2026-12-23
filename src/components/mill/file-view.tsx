@@ -73,6 +73,8 @@ type SettingsProps = {
   /** The name of the table on the screen. */
   table: CompiledTable;
   sizes: Partial<Record<string, number>>;
+  /** The sizes were counted, not worked out from a part of the rows. */
+  exact: boolean;
   toDisk: boolean;
   onOptions: (next: ExportOptions) => void;
   onToDisk: (next: boolean) => void;
@@ -86,7 +88,7 @@ const DELIMITERS = [
 ];
 
 /** Everything that can be set for the file. */
-export function FileSettings({ options, many, table, sizes, toDisk, onOptions, onToDisk }: SettingsProps) {
+export function FileSettings({ options, many, table, sizes, exact, toDisk, onOptions, onToDisk }: SettingsProps) {
   useLocale();
   const id = useId();
   const mounted = useMounted();
@@ -106,6 +108,7 @@ export function FileSettings({ options, many, table, sizes, toDisk, onOptions, o
               </small>
             </label>
           ))}
+          {exact ? null : <p className="hint">Sizes are estimates until the file is made.</p>}
         </fieldset>
         {format === "csv" || format === "tsv" ? (
           <>

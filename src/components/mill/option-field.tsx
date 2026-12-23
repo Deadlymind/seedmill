@@ -13,6 +13,9 @@ type Props = {
   field: FieldSpec;
   schema: SchemaSpec;
   table: TableSpec;
+  /** The key of the setting that is at fault, and the id of the text that says what is wrong. */
+  wrong?: string | null;
+  news?: string;
   /** With a label, changes that follow each other quickly are one step to undo. */
   onChange: (patch: Options, label?: string) => void;
 };
@@ -25,7 +28,7 @@ export function OptionFields(props: Props) {
   return shown.map((option) => <OptionField key={option.key} def={option} {...props} />);
 }
 
-function OptionField({ def, field, schema, table, onChange }: Props & { def: OptionDef }) {
+function OptionField({ def, field, schema, table, wrong, news, onChange }: Props & { def: OptionDef }) {
   const id = useId();
   const writing = useRef<HTMLInputElement>(null);
   const value: OptionValue = field.options[def.key] ?? def.default;
@@ -36,7 +39,8 @@ function OptionField({ def, field, schema, table, onChange }: Props & { def: Opt
       {def.help}
     </p>
   ) : null;
-  const described = def.help ? `${id}-help` : undefined;
+  const invalid = wrong === def.key || undefined;
+  const described = [invalid && news, def.help && `${id}-help`].filter(Boolean).join(" ") || undefined;
 
   if (def.type === "boolean") {
     return (
@@ -49,8 +53,9 @@ function OptionField({ def, field, schema, table, onChange }: Props & { def: Opt
       </div>
     );
   }
-  if (def.type === "reference") return <ReferenceField def={def} field={field} schema={schema} table={table} onChange={onChange} />;
-  if (def.type === "link") return <LinkField def={def} field={field} schema={schema} table={table} onChange={onChange} />;
+  const same = { def, field, schema, table, wrong, news, onChange };
+  if (def.type === "reference") return <ReferenceField {...same} />;
+  if (def.type === "link") return <LinkField {...same} />;
 
   let control: ReactNode;
   if (def.type === "select") {
@@ -58,7 +63,7 @@ function OptionField({ def, field, schema, table, onChange }: Props & { def: Opt
     // Side by side only as long as all of them fit into one line, also in other languages.
     const letters = def.choices.reduce((sum, choice) => sum + optionLabel(field.type, choice.value, choice.label).length + 3, 0);
     control = letters <= 45 ? (
-      <span className="choices" role="radiogroup" aria-labelledby={`${id}-name`} aria-describedby={described}>
+      <span className="choices" role="radiogroup" aria-labelledby={`${id}-name`} aria-describedby={described} aria-invalid={invalid}>
         {def.choices.map((choice) => (
           <label key={choice.value}>
             <input type="radio" className="unseen" name={id} checked={choice.value === chosen} onChange={() => set(choice.value)} />
@@ -67,7 +72,7 @@ function OptionField({ def, field, schema, table, onChange }: Props & { def: Opt
         ))}
       </span>
     ) : (
-      <select id={id} className="field" value={chosen} aria-describedby={described} onChange={(event) => set(event.currentTarget.value)}>
+      <select id={id} className="field" value={chosen} aria-describedby={described} aria-invalid={invalid} onChange={(event) => set(event.currentTarget.value)}>
         {def.choices.map((choice) => (
           <option key={choice.value} value={choice.value} translate="no">
             {optionLabel(field.type, choice.value, choice.label)}
@@ -78,7 +83,7 @@ function OptionField({ def, field, schema, table, onChange }: Props & { def: Opt
   } else if (def.type === "number") {
     control = <NumberField id={id} value={typeof value === "number" ? value : null} onValue={(next) => set(next ?? def.default, true)} empty={def.default === null} whole={def.step === 1} min={def.min} max={def.max} placeholder={def.placeholder && t(def.placeholder)} describedBy={described} />;
   } else if (def.type === "textarea") {
-    control = <textarea id={id} className="field code" dir="ltr" rows={6} spellCheck={false} autoCapitalize="off" placeholder={def.placeholder} value={typeof value === "string" ? value : ""} aria-describedby={described} onChange={(event) => set(event.currentTarget.value, true)} />;
+    control = <textarea id={id} className="field code" dir="ltr" rows={6} spellCheck={false} autoCapitalize="off" placeholder={def.placeholder} value={typeof value === "string" ? value : ""} aria-describedby={described} aria-invalid={invalid} onChange={(event) => set(event.currentTarget.value, true)} />;
   } else if (def.type === "date" || def.type === "datetime" || def.type === "time") {
     control = (
       <input
@@ -90,6 +95,7 @@ function OptionField({ def, field, schema, table, onChange }: Props & { def: Opt
         step={def.type === "date" ? undefined : 1}
         value={typeof value === "string" ? value : ""}
         aria-describedby={described}
+        aria-invalid={invalid}
         onChange={(event) => event.currentTarget.value && set(event.currentTarget.value, true)}
       />
     );
@@ -106,6 +112,7 @@ function OptionField({ def, field, schema, table, onChange }: Props & { def: Opt
         placeholder={def.placeholder}
         value={typeof value === "string" ? value : ""}
         aria-describedby={described}
+        aria-invalid={invalid}
         onChange={(event) => set(event.currentTarget.value, true)}
       />
     );
@@ -165,8 +172,9 @@ export const targetsOf = (target: TableSpec | undefined, table: TableSpec, field
   (target?.fields ?? []).filter((one) => one.name.trim() && (target?.id !== table.id || (one.id !== field?.id && one.type !== "foreign_key" && !getFieldType(one.type)?.derived)));
 
 /** The table and the column that a foreign key points to. */
-function ReferenceField({ def, field, schema, table, onChange }: PickProps) {
+function ReferenceField({ def, field, schema, table, wrong, news, onChange }: PickProps) {
   const id = useId();
+  const invalid = wrong === def.key;
   const target = schema.tables.find((one) => one.name === field.options.table && one.name.trim());
   const columns = targetsOf(target, table, field);
   const column = columns.find((one) => one.name === field.options.field);
@@ -180,7 +188,8 @@ function ReferenceField({ def, field, schema, table, onChange }: PickProps) {
           id={id}
           className="field"
           value={target?.name ?? ""}
-          aria-describedby={`${id}-help`}
+          aria-describedby={invalid ? `${news} ${id}-help` : `${id}-help`}
+          aria-invalid={(invalid && (!target || column !== undefined)) || undefined}
           onChange={(event) => {
             const next = schema.tables.find((one) => one.name === event.currentTarget.value);
             const able = targetsOf(next, table, field);
@@ -197,7 +206,7 @@ function ReferenceField({ def, field, schema, table, onChange }: PickProps) {
               </option>
             ))}
         </select>
-        <select className="field" aria-label="Column" value={column?.name ?? ""} disabled={!target} onChange={(event) => onChange({ field: event.currentTarget.value })}>
+        <select className="field" aria-label="Column" value={column?.name ?? ""} disabled={!target} aria-invalid={(invalid && target !== undefined && !column) || undefined} onChange={(event) => onChange({ field: event.currentTarget.value })}>
           {column ? null : <option value="">Choose a column</option>}
           {columns.map((one) => (
             <option key={one.id} value={one.name} data-user-content="">
@@ -214,8 +223,9 @@ function ReferenceField({ def, field, schema, table, onChange }: PickProps) {
 }
 
 /** The key that a linked value follows, and the column that it copies from there. */
-function LinkField({ def, field, schema, table, onChange }: PickProps) {
+function LinkField({ def, field, schema, table, wrong, news, onChange }: PickProps) {
   const id = useId();
+  const invalid = wrong === def.key;
   const keys = table.fields.filter((one) => one.type === "foreign_key" && one.name.trim());
   const key = keys.find((one) => one.name === field.options.via);
   const target = schema.tables.find((one) => one.name === key?.options.table);
@@ -232,7 +242,8 @@ function LinkField({ def, field, schema, table, onChange }: PickProps) {
             id={id}
             className="field"
             value={key?.name ?? ""}
-            aria-describedby={`${id}-help`}
+            aria-describedby={invalid ? `${news} ${id}-help` : `${id}-help`}
+            aria-invalid={(invalid && (!target || column !== undefined)) || undefined}
             onChange={(event) => {
               const next = keys.find((one) => one.name === event.currentTarget.value);
               const parent = schema.tables.find((one) => one.name === next?.options.table);
@@ -248,7 +259,7 @@ function LinkField({ def, field, schema, table, onChange }: PickProps) {
               </option>
             ))}
           </select>
-          <select className="field" aria-label="Column" value={column?.name ?? ""} disabled={!target} onChange={(event) => onChange({ field: event.currentTarget.value })}>
+          <select className="field" aria-label="Column" value={column?.name ?? ""} disabled={!target} aria-invalid={(invalid && target !== undefined && !column) || undefined} onChange={(event) => onChange({ field: event.currentTarget.value })}>
             {column ? null : <option value="">Choose a column</option>}
             {columns.map((one) => (
               <option key={one.id} value={one.name} data-user-content="">

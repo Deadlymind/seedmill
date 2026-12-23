@@ -98,14 +98,14 @@ export function useHarvest(schema: SchemaSpec, grown: CompiledSchema, index: num
         : null;
   const copyAll = useCallback(() => {
     if (noCopy) {
-      toast.error(noCopy);
+      toast.error(noCopy, problems ? undefined : { description: t("Download the file instead.") });
       return;
     }
     void (async () => {
       const { renderText } = loaded ?? (await import("@/lib/seedmill/formats"));
       await copy(renderText([...crop.tables], crop.options), plural(rows, "Copied {number} row as {format}", "Copied {number} rows as {format}", { number: formatCount(rows), format: format.label }));
     })();
-  }, [noCopy, crop, rows, format.label]);
+  }, [noCopy, problems, crop, rows, format.label]);
 
   const large = size !== null && size.size.bytes > SEND_BYTES;
   return {

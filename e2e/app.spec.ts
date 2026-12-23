@@ -37,8 +37,11 @@ const download = (page: Page) => page.locator(".harvest-bar").getByRole("button"
 const undo = (page: Page) => page.locator(".work-steps").getByRole("button", { name: "Undo" });
 const redo = (page: Page) => page.locator(".work-steps").getByRole("button", { name: "Redo" });
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-kit]").getByText(text).first();
-/** Opens one of the ready gardens. */
-const plant = (page: Page, id: string) => open(page, `/generator/?template=${id}`);
+/** Opens one of the ready gardens. It is there once its name has left the address. */
+const plant = async (page: Page, id: string): Promise<void> => {
+  await open(page, `/generator/?template=${id}`);
+  await page.waitForFunction(() => !window.location.search.includes("template"));
+};
 
 /** What the version before this one wrote down, letter by letter. */
 const OLD_WORK = {
@@ -111,6 +114,26 @@ test.describe("home page", () => {
     await page.keyboard.press("Control+z");
     await expect(garden.getByRole("columnheader")).toHaveCount(6 + 1);
     expect(problems).toEqual([]);
+  });
+
+  test("the number in the wheel can be typed, and nothing moves at the first touch", async ({ page }) => {
+    await open(page, "/");
+    await settle(page);
+    const wheel = page.getByRole("slider", { name: "Rows" });
+    const rows = page.getByRole("textbox", { name: "Rows" });
+    const rack = page.getByRole("region", { name: "Seed packets" });
+    const before = await rack.boundingBox();
+    // A point before three digits groups them. Nobody asks for one and a half rows.
+    await rows.fill("2.500");
+    await rows.press("Tab");
+    await expect(wheel).toHaveAttribute("aria-valuenow", "2500");
+    await expect(rows).toHaveValue("2,500");
+    await expect(page.getByRole("link", { name: "Open this garden" }).first()).toBeVisible();
+    expect(await rack.boundingBox()).toEqual(before);
+    await rows.fill("5");
+    await rows.press("Tab");
+    await expect(rows).toHaveValue("100");
+    await expect(page.getByText("The smallest number here is 100.")).toBeVisible();
   });
 
   test("the garden goes along to the generator", async ({ page }) => {
@@ -457,6 +480,42 @@ test.describe("generator", () => {
     await expect(download(page)).toBeEnabled();
   });
 
+  test("a key whose table is gone leads to the setting that has to change", async ({ page }) => {
+    await open(page, "/generator/");
+    await page.getByRole("button", { name: "Delete table" }).first().click();
+    await page.getByRole("button", { name: "Show it" }).click();
+    const target = side(page).getByRole("combobox", { name: "Refers to" });
+    await expect(target).toBeFocused();
+    await expect(target).toHaveAttribute("aria-invalid", "true");
+    await expect(target).toHaveAccessibleDescription(/There is no table called "customers"/);
+    // The name of the field is all right.
+    await expect(side(page).getByRole("textbox", { name: "Field name" })).not.toHaveAttribute("aria-invalid", "true");
+    await target.selectOption("products");
+    await expect(download(page)).toBeEnabled();
+  });
+
+  test("two tabs with different work keep both of them", async ({ page }) => {
+    const rows = (one: Page) => one.getByRole("textbox", { name: "Rows", exact: true });
+    await open(page, "/generator/");
+    const other = await page.context().newPage();
+    await open(other, "/generator/");
+    await rows(page).fill("111");
+    await expect(page.getByText("Saved on this device")).toBeVisible();
+    await rows(other).fill("222");
+    await expect(other.getByText("Saved on this device")).toBeVisible();
+    await other.close();
+    await page.reload();
+    await expect(tab(page, "customers")).toContainText("222");
+    await page.getByRole("button", { name: "Show the other one" }).click();
+    await expect(tab(page, "customers")).toContainText("111");
+  });
+
+  test("a file with nothing in it is called empty", async ({ page }) => {
+    await open(page, "/generator/");
+    await page.locator('.work input[type="file"]').setInputFiles({ name: "nothing.sql", mimeType: "application/sql", buffer: Buffer.from("") });
+    await expect(page.getByRole("dialog", { name: "Read a schema" }).getByText("nothing.sql is empty.")).toBeVisible();
+  });
+
   test("the table is read and its columns are moved with the keyboard", async ({ page }) => {
     await open(page, "/generator/");
     await grid(page).focus();
@@ -486,6 +545,9 @@ test.describe("generator", () => {
     await plant(page, "users");
     await page.getByRole("button", { name: "100k" }).click();
     await expect(page.locator(".bar-size")).toContainText("100,000 rows");
+    // Too many for the clipboard: the button says so instead of doing nothing.
+    await page.locator(".harvest-bar").getByRole("button", { name: "Copy" }).press("Enter");
+    await expect(toast(page, "Copy works up to 5,000 rows")).toBeVisible();
     await page.evaluate(() => {
       const gaps: number[] = [];
       let last = performance.now();
@@ -551,6 +613,23 @@ test.describe("on a phone", () => {
     expect(rows).toHaveLength(78);
     expect(rows[0][1]).toBe("full_name");
     expect(problems).toEqual([]);
+  });
+
+  test("a cell that is tapped shows its whole value above the bar, and every view its settings", async ({ page }) => {
+    await open(page, "/generator/");
+    await grid(page).locator('[data-row="4"][data-column="1"]').tap();
+    const strip = page.locator(".strip");
+    await expect(strip.locator(".strip-value")).toContainText(`name ${(await rowOf(page, 5))[1]}`);
+    const bar = await page.locator(".harvest-bar").boundingBox();
+    const told = await strip.boundingBox();
+    if (!bar || !told) throw new Error("nothing to measure");
+    expect(told.y + told.height).toBeLessThanOrEqual(bar.y + 1);
+    for (const name of ["Weeds", "Relations"]) {
+      await show(page, name);
+      const head = await side(page).getByRole("heading").first().boundingBox();
+      if (!head) throw new Error(name);
+      expect(head.y + head.height, name).toBeLessThan(bar.y);
+    }
   });
 
   test("every view fits the screen", async ({ page }) => {

@@ -5,9 +5,10 @@ export function decimalSign(lang: string): "." | "," {
 
 /**
  * A number as people type it: "1,000", "1.000,5", "10 000", "0,5" or "-3". A single sign that could mean both
- * things, as in "1,000", means what it means in the language of the page. Null for anything that is no number.
+ * things, as in "1,000", means what it means in the language of the page. Where only whole numbers make sense it
+ * groups digits: nobody asks for 1.500 rows and means one and a half. Null for anything that is no number.
  */
-export function readNumber(text: string, lang = "en"): number | null {
+export function readNumber(text: string, lang = "en", whole = false): number | null {
   // Spaces of all kinds and apostrophes only group digits.
   const plain = text.trim().replace(/[\s\u00a0\u202f'’_]/g, "").replace(/^[−–]/, "-");
   if (!/^[+-]?[\d.,]*(?:e[+-]?\d+)?$/i.test(plain) || !/\d/.test(plain)) return null;
@@ -24,7 +25,8 @@ export function readNumber(text: string, lang = "en"): number | null {
     decimal = null;
   } else {
     const sign = commas ? "," : ".";
-    decimal = /^[+-]?\d{1,3}[.,]\d{3}$/.test(plain) && decimalSign(lang) !== sign ? null : sign;
+    const grouping = whole ? /^[+-]?[1-9]\d{0,2}[.,]\d{3}$/ : /^[+-]?\d{1,3}[.,]\d{3}$/;
+    decimal = grouping.test(plain) && (whole || decimalSign(lang) !== sign) ? null : sign;
   }
   const groups = decimal === "," ? /\./g : decimal === "." ? /,/g : /[.,]/g;
   const value = Number(plain.replace(groups, "").replace(",", "."));

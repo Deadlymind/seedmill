@@ -5,6 +5,7 @@ import { Plant } from "@/components/plants/plant";
 import { PLANTS } from "@/components/plants/shapes";
 import { t } from "@/i18n";
 import { diagnostic } from "@/lib/diagnostic";
+import { faultOf } from "@/lib/faults";
 import { isolate } from "@/lib/format";
 import { type CompiledTable, MAX_FIELDS } from "@/lib/seedmill/compile";
 import { changeField, patchOptions } from "@/lib/seedmill/edit";
@@ -38,6 +39,7 @@ export function PacketBack({ schema, table, field, grown, set, onType, onDuplica
   const at = table.fields.findIndex((one) => one.id === field.id);
   const errors = grown.errors.filter((one) => one.fieldId === field.id);
   const notes = grown.notes.filter((one) => one.fieldId === field.id);
+  const fault = errors.length ? faultOf(field.type, errors[0].message) : null;
   const name = isolate(field.name.trim() || t("field {index}", { index: at + 1 }));
 
   // While a name is typed it passes through others. Whatever refers to the field follows from the name it had before,
@@ -69,7 +71,7 @@ export function PacketBack({ schema, table, field, grown, set, onType, onDuplica
       </header>
       <div className="back-body">
         {errors.length || notes.length ? (
-          <div role="status">
+          <div role="status" id={`${id}-news`}>
             {errors.map((error) => (
               <p key={error.message} className="problem">
                 <CircleAlert size={19} aria-hidden="true" />
@@ -88,9 +90,9 @@ export function PacketBack({ schema, table, field, grown, set, onType, onDuplica
           <label className="label" htmlFor={id}>
             Field name
           </label>
-          <input ref={written} id={id} className="field" dir="auto" value={field.name} maxLength={100} spellCheck={false} autoComplete="off" autoCapitalize="off" aria-invalid={errors.some((error) => /name|called/i.test(error.message)) || undefined} onChange={(event) => rename(event.currentTarget.value)} onBlur={() => (typing.current = null)} />
+          <input ref={written} id={id} className="field" dir="auto" value={field.name} maxLength={100} spellCheck={false} autoComplete="off" autoCapitalize="off" aria-invalid={fault === "name" || undefined} aria-describedby={fault === "name" ? `${id}-news` : undefined} onChange={(event) => rename(event.currentTarget.value)} onBlur={() => (typing.current = null)} />
         </div>
-        <OptionFields field={field} schema={schema} table={table} onChange={(patch, label) => set(patchOptions(schema, table.id, field.id, patch), label)} />
+        <OptionFields field={field} schema={schema} table={table} wrong={fault} news={`${id}-news`} onChange={(patch, label) => set(patchOptions(schema, table.id, field.id, patch), label)} />
         <Amount label="Blank" whole value={field.blank} hint="Share of rows without a value." onValue={(blank) => set(changeField(schema, table.id, field.id, (one) => ({ ...one, blank })), `${field.id} blank`)} />
         <Spread table={grown} index={at} />
       </div>

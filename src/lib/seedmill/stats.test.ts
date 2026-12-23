@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { checksumCode, gardenChecksum } from "./checksum";
 import { compileSchema } from "./compile";
 import { defaultOptions } from "./fields";
-import { columnStats } from "./stats";
+import { columnStats, LOOKED_ROWS } from "./stats";
+import { templateOf } from "./templates";
 import type { FieldSpec, Options, SchemaSpec, Value } from "./types";
 import { growGarden } from "./weeds";
 
@@ -46,11 +47,38 @@ describe("the distribution of a column", () => {
 
   it("sees both ends of a column that counts up, also in a large table", () => {
     for (const rows of [2, 999, 1000, 1001, 100_000, 10_000_000]) {
-      const { form, looked } = columnStats(compileSchema(garden([field("id", "row_number")], rows)).tables[0], 0);
-      expect(looked).toBe(Math.min(rows, 1000));
+      const { form, looked, sure } = columnStats(compileSchema(garden([field("id", "row_number")], rows)).tables[0], 0);
+      expect(looked).toBe(Math.min(rows, LOOKED_ROWS));
       if (form.is !== "scale") throw new Error(form.is);
       expect([form.low, form.high]).toEqual([1, rows]);
+      // Nothing between two rows of a column that counts up can lie outside of them.
+      expect(sure).toBe(true);
     }
+  });
+
+  it("the grades of the school garden go from 0 to 100, as the finished file has it", () => {
+    const template = templateOf("school");
+    if (!template) throw new Error("no school");
+    const { tables } = compileSchema({ version: 1, seed: "seedmill", locale: "en-US", tables: template.build() });
+    const grades = tables.find((table) => table.name === "grades");
+    if (!grades) throw new Error("no grades");
+    const points = grades.columns.findIndex((column) => column.name === "points");
+    const { form, sure } = columnStats(grades, points);
+    // 0 and 100 were read from the saved grades.csv.
+    expect(form).toMatchObject({ is: "scale", low: 0, high: 100 });
+    expect(sure).toBe(true);
+    // Fewer rows see less, and say so.
+    expect(columnStats(grades, points, 1000)).toMatchObject({ sure: false, form: { low: 18, high: 100 } });
+  });
+
+  it("says of a part of the rows that it is a part", () => {
+    const table = (fields: FieldSpec[], rows = 100_000) => compileSchema(garden(fields, rows)).tables[0];
+    const some = table([field("amount", "integer", { min: 0, max: 1_000_000 }), field("plan", "custom_list", { values: "free | 5\npro | 5" }), field("rare", "custom_list", { values: "often | 1000000\nnever seen | 1" }), field("flag", "boolean"), field("code", "uuid_v4"), field("name", "full_name")]);
+    const stats = some.columns.map((_, index) => columnStats(some, index));
+    expect(stats.map((one) => one.sure)).toEqual([false, true, false, true, false, false]);
+    expect(stats.map((one) => one.unique)).toEqual([false, false, false, false, true, false]);
+    const all = table([field("amount", "integer", { min: 0, max: 1_000_000 })], 500);
+    expect(columnStats(all, 0).sure).toBe(true);
   });
 
   it("has an answer for a column without values and for a table without many rows", () => {

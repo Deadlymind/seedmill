@@ -19,28 +19,30 @@ export function useSpread(table: CompiledTable, index: number): ColumnStats {
 const DAY = 86_400_000;
 
 /** A place on the scale as people write it in the language of the page. */
-export function scaleText(value: number, of: Scale["of"], width = 0): string {
+function scaleText(value: number, { of, low, high, decimals, fixed }: Scale): string {
   const lang = locale();
+  const width = high - low;
   if (of === "number") {
-    const digits = Number.isInteger(value) ? 0 : Math.abs(value) >= 100 ? 1 : 2;
-    return new Intl.NumberFormat(lang, Math.abs(value) >= 1_000_000 ? { notation: "compact", maximumFractionDigits: 1 } : { maximumFractionDigits: digits }).format(value);
+    const digits = decimals ?? (Math.abs(value) >= 100 ? 1 : 2);
+    return new Intl.NumberFormat(lang, Math.abs(value) >= 1_000_000 ? { notation: "compact", maximumFractionDigits: 1 } : { minimumFractionDigits: fixed ? digits : 0, maximumFractionDigits: digits }).format(value);
   }
   if (of === "time") return new Date(value).toISOString().slice(11, 16);
   // Over a few days the hour matters, over years it does not.
   return new Intl.DateTimeFormat(lang, { timeZone: "UTC", ...(of === "datetime" && width > 0 && width < 3 * DAY ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" } : { dateStyle: "medium" }) }).format(value);
 }
 
-const ends = ({ low, high, of }: Scale) => ({ min: isolate(scaleText(low, of, high - low)), max: isolate(scaleText(high, of, high - low)) });
+const ends = (form: Scale) => ({ min: isolate(scaleText(form.low, form)), max: isolate(scaleText(form.high, form)) });
 
 /** The spread in a few words, for the head of a column. */
 export function spreadWords(stats: ColumnStats): string {
-  const { form, looked, blank, different } = stats;
+  const { form, different, sure } = stats;
   if (!stats.rows) return t("No rows");
   if (form.is === "empty") return t("All blank");
-  if (form.is === "scale") return form.low === form.high ? ends(form).min : t("{min} to {max}", ends(form));
-  if (form.is === "values" && !form.others) return plural(different, "{number} value", "{number} values", { number: formatCount(different) });
-  if (looked === stats.rows) return different === looked - blank ? t("All different") : t("{number} different", { number: formatCount(different) });
-  return t("At least {number} different", { number: formatCount(different) });
+  // What was only seen in some of the rows is not said of all of them.
+  if (form.is === "scale") return form.low === form.high ? ends(form).min : t(sure ? "{min} to {max}" : "About {min} to {max}", ends(form));
+  if (stats.unique) return t("All different");
+  if (!sure) return t("At least {number} different", { number: formatCount(different) });
+  return form.is === "values" && !form.others ? plural(different, "{number} value", "{number} values", { number: formatCount(different) }) : t("{number} different", { number: formatCount(different) });
 }
 
 const barsOf = (stats: ColumnStats): { counts: number[]; others: number } => {
@@ -112,13 +114,14 @@ export function Spread({ table, index }: { table: CompiledTable; index: number }
           ) : null}
         </ul>
       ) : null}
-      {form.is === "scale" || form.is === "lengths" ? (
+      {form.is === "lengths" && form.low === form.high ? <p className="quiet" translate="no">{plural(form.low, "Every value is {number} character long.", "Every value is {number} characters long.", { number: formatCount(form.low) })}</p> : null}
+      {form.is === "scale" || (form.is === "lengths" && form.low < form.high) ? (
         <figure className="spread-chart">
           <Columns form={form} total={looked - blank} />
           <figcaption>
-            <span translate="no">{form.is === "scale" ? scaleText(form.low, form.of, form.high - form.low) : formatCount(form.low)}</span>
-            {form.is === "lengths" ? <span>Letters in the text</span> : null}
-            <span translate="no">{form.is === "scale" ? scaleText(form.high, form.of, form.high - form.low) : formatCount(form.high)}</span>
+            <span translate="no">{form.is === "scale" ? scaleText(form.low, form) : formatCount(form.low)}</span>
+            {form.is === "lengths" ? <span>Characters in a value</span> : null}
+            <span translate="no">{form.is === "scale" ? scaleText(form.high, form) : formatCount(form.high)}</span>
           </figcaption>
         </figure>
       ) : null}
@@ -127,12 +130,12 @@ export function Spread({ table, index }: { table: CompiledTable; index: number }
           {form.is === "scale" ? (
             <div>
               <dt>Middle</dt>
-              <dd translate="no">{scaleText(form.middle, form.of, form.high - form.low)}</dd>
+              <dd translate="no">{scaleText(form.middle, form)}</dd>
             </div>
           ) : null}
           <div>
             <dt>Different values</dt>
-            <dd translate="no">{formatCount(different)}</dd>
+            <dd translate="no">{stats.unique && !blank ? formatCount(rows) : stats.sure || looked === rows ? formatCount(different) : t("At least {number}", { number: formatCount(different) })}</dd>
           </div>
           <div>
             <dt>Blank</dt>
@@ -154,7 +157,7 @@ function Columns({ form, total }: { form: Extract<ColumnStats["form"], { is: "sc
   const step = LONG / bins.length;
   const bar = Math.min(step - 2, 40);
   const middle = form.is === "scale" && high > low ? ((form.middle - low) / (high - low)) * LONG : null;
-  const word = (value: number): string => (form.is === "scale" ? scaleText(value, form.of, high - low) : formatCount(Math.round(value)));
+  const word = (value: number): string => (form.is === "scale" ? scaleText(value, form) : formatCount(Math.round(value)));
   // A step on a short scale of whole numbers is one number, all others go from here to there.
   const single = form.is === "lengths" || (form.is === "scale" && form.of === "number") ? bins.length === high - low + 1 : false;
   const nameOf = (place: number): string => {
