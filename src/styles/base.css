@@ -1,0 +1,300 @@
+/*
+  A cut through a garden: sky on top, seed packets, dark soil with rows in it, and roots below.
+  Paper is square and crimped, soil is dark in both themes, and what somebody can press is radish.
+*/
+:root {
+  color-scheme: light;
+  --sky: #e6f1d2;
+  --sky-2: #d6e7ba;
+  --paper: #fffef8;
+  --ink: #1e3818;
+  --muted: #4a6141;
+  --line: #c4d8a6;
+  /* The edge of a field or a button. */
+  --edge: #5f7a4d;
+  --leaf: #356f25;
+  --on-leaf: #ffffff;
+  --radish: #c22f58;
+  --radish-2: #a3234a;
+  --on-radish: #ffffff;
+  /* Radish for words. */
+  --radish-ink: #b0274e;
+  --carrot: #e27a16;
+  --carrot-2: #b85c08;
+  --beet: #6d2a50;
+  --beet-2: #57203f;
+  --on-beet: #ffffff;
+  --beet-quiet: #edc9dc;
+
+  --soil: #1e3818;
+  --soil-2: #294a20;
+  --furrow: #3d6031;
+  --on-soil: #f8fbea;
+  --soil-quiet: #bfd3a8;
+  --soil-edge: #8fae7a;
+
+  --butter: #fbe9ad;
+  --blush: #fad7d3;
+  --water: #cfe6ea;
+  --mint: #cfe6b8;
+  --lilac: #e3d6ec;
+  --peach: #fbdcb9;
+
+  /* The plants. */
+  --p-leaf: #4c8c2f;
+  --p-deep: #2c5f1f;
+  --p-pale: #a5cf6f;
+  --p-red: #cf3557;
+  --p-wine: #96203f;
+  --p-orange: #ee8a24;
+  --p-rust: #bf5a14;
+  --p-yellow: #f8cf46;
+  --p-gold: #dca01c;
+  --p-violet: #8a5bb5;
+  --p-plum: #4f2a66;
+  --p-blue: #4f7fd0;
+  --p-navy: #2b4f9a;
+  --p-pink: #ee7f9d;
+  --p-white: #ffffff;
+  --p-cream: #f6ecd2;
+  --p-brown: #a9743f;
+  --p-bark: #6b4426;
+
+  --side: clamp(16px, 4.2vw, 64px);
+  --round: 6px;
+  --display: var(--font-caprasimo), "Loadout Script", Georgia, "Times New Roman", serif;
+  --text: var(--font-cabin), "Loadout Script", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+
+  --k-page: var(--sky);
+  --k-paper: var(--paper);
+  --k-ink: var(--ink);
+  --k-muted: var(--muted);
+  --k-line: var(--line);
+  --k-accent: var(--leaf);
+  --k-on-accent: var(--on-leaf);
+  --k-radius: 6px;
+  --k-font: var(--text);
+  --k-display: var(--display);
+}
+.dark {
+  color-scheme: dark;
+  --sky: #14240f;
+  --sky-2: #233c1b;
+  --paper: #1f3618;
+  --ink: #eef6de;
+  --muted: #b3c69f;
+  --line: #35522a;
+  --edge: #7f9c6b;
+  --leaf: #a9d67c;
+  --on-leaf: #14240f;
+  --radish: #d03a63;
+  --radish-2: #b82d54;
+  --radish-ink: #f59ab4;
+  --carrot: #ee8a24;
+  --carrot-2: #c66a10;
+  --beet: #431a32;
+  --beet-2: #341226;
+  --beet-quiet: #e3bdd1;
+
+  --soil: #0b1607;
+  --soil-2: #1a2e13;
+  --furrow: #2c4622;
+  --on-soil: #f1f7e2;
+  --soil-quiet: #afc49a;
+  --soil-edge: #7f9c6b;
+
+  --butter: #57501c;
+  --blush: #5b2f36;
+  --water: #24494f;
+  --mint: #2f5223;
+  --lilac: #46315a;
+  --peach: #5f4220;
+
+  --p-leaf: #7dba53;
+  --p-deep: #4f8a38;
+  --p-pale: #bfe08e;
+  --p-red: #d94566;
+  --p-wine: #a92a4b;
+  --p-violet: #a87bd0;
+  --p-plum: #7a4a9a;
+  --p-navy: #3f68bd;
+  --p-bark: #8f6340;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+* {
+  margin: 0;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--sky);
+}
+body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sky);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+canvas,
+img,
+svg {
+  display: block;
+}
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0;
+}
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+th {
+  font-weight: inherit;
+  text-align: start;
+}
+h1,
+h2,
+h3,
+.display {
+  font-family: var(--display);
+  /* Caprasimo comes in one weight and stays as it is. A font that stands in for it brings its own bold. */
+  font-weight: 800;
+  font-synthesis: none;
+  text-wrap: balance;
+}
+h1,
+h2 {
+  line-height: 1;
+}
+h1 {
+  font-size: clamp(46px, 6.3vw, 92px);
+  letter-spacing: -0.012em;
+}
+h2 {
+  font-size: clamp(36px, 4.5vw, 64px);
+  letter-spacing: -0.008em;
+}
+h3 {
+  font-size: 25px;
+  line-height: 1.12;
+}
+/* Caprasimo has no letters for these languages. */
+:root:is([lang="ja"], [lang="ko"], [lang="zh"]) {
+  --display: var(--font-caprasimo), system-ui, sans-serif;
+}
+:root[lang="vi"] {
+  --display: var(--text);
+}
+:root:is([lang="ja"], [lang="ko"], [lang="zh"], [lang="ru"], [lang="uk"], [lang="vi"]) :is(h1, h2) {
+  line-height: 1.12;
+}
+p {
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+a:hover {
+  text-decoration-thickness: 2px;
+}
+:focus-visible {
+  outline: 3px solid var(--focus, var(--ink));
+  outline-offset: 2px;
+}
+::selection {
+  background: var(--p-yellow);
+  color: #1e3818;
+}
+.quiet {
+  color: var(--muted);
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip {
+  position: fixed;
+  z-index: 100;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  padding: 10px 16px;
+  border-radius: var(--round);
+  background: var(--ink);
+  color: var(--sky);
+  translate: 0 -200%;
+}
+.skip:focus {
+  translate: none;
+}
+.numbers {
+  font-variant-numeric: tabular-nums;
+}
+/* Values keep their own order among words that run the other way. */
+:root[dir="rtl"] [data-user-content]:not(input, textarea) {
+  unicode-bidi: plaintext;
+}
+main {
+  flex: 1;
+  min-width: 0;
+}
+main:focus {
+  outline: 0;
+}
+@media (max-width: 640px) {
+  body {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

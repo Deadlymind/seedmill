@@ -1,4 +1,4 @@
-export type FormatId = "csv" | "tsv" | "json" | "sql" | "xml" | "xlsx";
+export type FormatId = "csv" | "tsv" | "json" | "sql" | "xml" | "xlsx" | "typescript" | "prisma" | "parquet";
 export type SqlDialect = "postgres" | "mysql" | "sqlite";
 
 export interface CsvOptions {
@@ -29,6 +29,8 @@ export interface SqlOptions {
   createTable: boolean;
   dropTable: boolean;
   transaction: boolean;
+  /** Declare the keys between tables, when both of them are in the file. */
+  foreignKeys: boolean;
 }
 
 export interface XmlOptions {
@@ -39,14 +41,43 @@ export interface XmlOptions {
   indent: boolean;
 }
 
+export interface XlsxOptions {
+  /** Write dates as dates that Excel can sort and count with, not as text. */
+  dates: boolean;
+}
+
+export interface TypeScriptOptions {
+  /** The rows as well, not only the types. */
+  values: boolean;
+  /** Dates as Date objects instead of text. */
+  dates: boolean;
+}
+
+export interface PrismaOptions {
+  /** Put the models for schema.prisma into the file, as a comment. */
+  models: boolean;
+  /** Empty the tables before the rows go in. */
+  empty: boolean;
+  /** Where the seed script takes PrismaClient from. */
+  client: string;
+}
+
+export interface ParquetOptions {
+  compress: boolean;
+}
+
 export interface ExportOptions {
   format: FormatId;
-  /** Export every table into one file. Only SQL, XLSX and JSON arrays can hold several tables. */
+  /** Export every table. Formats that hold one table per file come as a ZIP with a file for each. */
   allTables: boolean;
   csv: CsvOptions;
   json: JsonOptions;
   sql: SqlOptions;
   xml: XmlOptions;
+  xlsx: XlsxOptions;
+  typescript: TypeScriptOptions;
+  prisma: PrismaOptions;
+  parquet: ParquetOptions;
 }
 
 export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
@@ -54,28 +85,58 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   allTables: false,
   csv: { delimiter: ",", quoting: "minimal", header: true, lineEnding: "lf", bom: false, nullText: "" },
   json: { layout: "array", pretty: false, nested: true, omitNull: false },
-  sql: { dialect: "postgres", batch: 500, createTable: true, dropTable: false, transaction: false },
+  sql: { dialect: "postgres", batch: 500, createTable: true, dropTable: false, transaction: false, foreignKeys: true },
   xml: { root: "", row: "row", declaration: true, indent: true },
+  xlsx: { dates: true },
+  typescript: { values: true, dates: false },
+  prisma: { models: true, empty: false, client: "@prisma/client" },
+  parquet: { compress: true },
 };
 
-export const FORMATS: { id: FormatId; label: string; extension: string; mime: string; binary?: boolean }[] = [
+export interface Format {
+  id: FormatId;
+  label: string;
+  extension: string;
+  mime: string;
+  binary?: boolean;
+}
+
+export const FORMATS: readonly Format[] = [
   { id: "csv", label: "CSV", extension: "csv", mime: "text/csv;charset=utf-8" },
   { id: "tsv", label: "TSV", extension: "tsv", mime: "text/tab-separated-values;charset=utf-8" },
   { id: "json", label: "JSON", extension: "json", mime: "application/json" },
   { id: "sql", label: "SQL", extension: "sql", mime: "application/sql" },
-  { id: "xml", label: "XML", extension: "xml", mime: "application/xml" },
   { id: "xlsx", label: "Excel", extension: "xlsx", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", binary: true },
+  { id: "xml", label: "XML", extension: "xml", mime: "application/xml" },
+  { id: "typescript", label: "TypeScript", extension: "ts", mime: "application/typescript" },
+  { id: "prisma", label: "Prisma seed", extension: "ts", mime: "application/typescript" },
+  { id: "parquet", label: "Parquet", extension: "parquet", mime: "application/vnd.apache.parquet", binary: true },
 ];
+
+const ZIP = "application/zip";
+
+export const formatOf = (id: FormatId): Format => FORMATS.find((format) => format.id === id) ?? FORMATS[0];
 
 /** Whether the format can put several tables into one file with these options. */
 export function supportsAllTables(o: ExportOptions): boolean {
-  return o.format === "sql" || o.format === "xlsx" || (o.format === "json" && o.json.layout === "array");
+  return o.format === "sql" || o.format === "xlsx" || o.format === "typescript" || o.format === "prisma" || (o.format === "json" && o.json.layout === "array");
 }
 
-export function fileExtension(o: ExportOptions): string {
-  if (o.format === "json" && o.json.layout === "ndjson") return "ndjson";
-  return FORMATS.find((f) => f.id === o.format)?.extension ?? "txt";
+/** Whether this many tables leave as a ZIP with one file for each. */
+export const isPacked = (o: ExportOptions, tables: number): boolean => tables > 1 && !supportsAllTables(o);
+
+/** The ending of a file with one table. */
+export function tableExtension(o: ExportOptions): string {
+  return o.format === "json" && o.json.layout === "ndjson" ? "ndjson" : formatOf(o.format).extension;
 }
+
+export function fileExtension(o: ExportOptions, tables = 1): string {
+  if (isPacked(o, tables)) return "zip";
+  // So that it does not get the name of the TypeScript file with the same rows.
+  return o.format === "prisma" ? "seed.ts" : tableExtension(o);
+}
+
+export const fileMime = (o: ExportOptions, tables = 1): string => (isPacked(o, tables) ? ZIP : formatOf(o.format).mime);
 
 /** Fills in anything missing from stored options, so old saved settings keep working. */
 export function normalizeExportOptions(input: unknown): ExportOptions {
@@ -98,6 +159,10 @@ export function normalizeExportOptions(input: unknown): ExportOptions {
     json: merge(d.json, src.json),
     sql: merge(d.sql, src.sql),
     xml: merge(d.xml, src.xml),
+    xlsx: merge(d.xlsx, src.xlsx),
+    typescript: merge(d.typescript, src.typescript),
+    prisma: merge(d.prisma, src.prisma),
+    parquet: merge(d.parquet, src.parquet),
   };
   if (!["minimal", "strings", "all"].includes(out.csv.quoting)) out.csv.quoting = d.csv.quoting;
   if (out.csv.lineEnding !== "crlf") out.csv.lineEnding = "lf";

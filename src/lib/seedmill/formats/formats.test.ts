@@ -3,9 +3,10 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { compileSchema, type Column, type CompiledTable } from "../compile";
 import { defaultOptions } from "../fields";
-import { TEMPLATES } from "../templates";
+import { TEMPLATES, templateOf } from "../templates";
 import type { FieldSpec, Options, SchemaSpec, Value } from "../types";
-import { DEFAULT_EXPORT_OPTIONS, estimateBytes, exportTables, fileExtension, generateOutput, normalizeExportOptions, renderText, type ExportOptions } from "./index";
+import { DEFAULT_EXPORT_OPTIONS, estimateSize, exportTables, fileExtension, generateOutput, normalizeExportOptions, renderText, type ExportOptions } from "./index";
+import { camelName, codeNames, pascalName, prismaSchema } from "./code";
 import { csvField, csvWriter, jsonPaths, sqlCreateTable, sqlIdentifier, sqlString, sqlValue, sqlWriter, xmlName, xmlWriter } from "./text";
 import { columnLetters, sheetNames } from "./xlsx";
 
@@ -36,7 +37,7 @@ function loadSqlite(): SqliteModule | null {
 /** A table whose cells are given, for testing writers on awkward values. */
 function fakeTable(name: string, columns: Column[], data: Value[][]): CompiledTable {
   const reader = { row: (i: number) => data[i], cell: (i: number, c: number) => data[i][c] };
-  return { id: name, name, rows: data.length, columns, errors: [], tableErrors: [], ...reader, createReader: () => reader };
+  return { id: name, name, rows: data.length, columns, errors: [], tableErrors: [], notes: [], ...reader, createReader: () => reader };
 }
 
 /** RFC 4180 parser, written separately from the writer so the two can disagree. */
@@ -306,10 +307,11 @@ describe("json", () => {
   });
 
   it("is the same whatever the chunk size", () => {
-    const schema: SchemaSpec = { version: 1, seed: "chunks", locale: "en-US", tables: TEMPLATES[0].build().map((t) => ({ ...t, rows: 137 })) };
+    const schema: SchemaSpec = { version: 1, seed: "chunks", locale: "en-US", tables: (templateOf("users")?.build() ?? []).map((t) => ({ ...t, rows: 137 })) };
     const tables = compileSchema(schema).tables;
-    for (const format of ["csv", "tsv", "json", "sql", "xml"] as const) {
+    for (const format of ["csv", "tsv", "json", "sql", "xml", "typescript", "prisma"] as const) {
       const whole = renderText(tables, options({ format }), { chunkRows: 1000 });
+      expect(whole.length, format).toBeGreaterThan(10_000);
       expect(renderText(tables, options({ format }), { chunkRows: 7 }), format).toBe(whole);
       expect(renderText(tables, options({ format }), { chunkRows: 1 }), format).toBe(whole);
     }
@@ -329,7 +331,7 @@ describe("xml", () => {
   });
 
   it("has balanced tags for generated data", () => {
-    const schema: SchemaSpec = { version: 1, seed: "xml", locale: "fr-FR", tables: TEMPLATES[1].build().map((t) => ({ ...t, rows: 50 })) };
+    const schema: SchemaSpec = { version: 1, seed: "xml", locale: "fr-FR", tables: (templateOf("orders")?.build() ?? []).map((t) => ({ ...t, rows: 50 })) };
     const xml = renderText(compileSchema(schema).tables, options({ format: "xml" }));
     expect(xml.match(/<row>/g)).toHaveLength(50);
     expect(xml.match(/<\/row>/g)).toHaveLength(50);
@@ -383,12 +385,14 @@ describe("export plumbing", () => {
     ],
   };
 
-  it("exports the active table, or all tables where the format allows", () => {
+  it("exports the active table, or all tables when asked", () => {
     const compiled = compileSchema(schema);
-    expect(exportTables(compiled, 1, options({ format: "csv", allTables: true })).map((t) => t.name)).toEqual(["b"]);
+    expect(exportTables(compiled, 1, options({ format: "csv" })).map((t) => t.name)).toEqual(["b"]);
+    expect(exportTables(compiled, 1, options({ format: "csv", allTables: true })).map((t) => t.name)).toEqual(["a", "b"]);
     expect(exportTables(compiled, 1, options({ format: "sql", allTables: true })).map((t) => t.name)).toEqual(["a", "b"]);
     expect(exportTables(compiled, 0, options({ format: "sql" })).map((t) => t.name)).toEqual(["a"]);
-    expect(exportTables(compiled, 0, options({ format: "json", allTables: true, json: { ...DEFAULT_EXPORT_OPTIONS.json, layout: "ndjson" } })).map((t) => t.name)).toEqual(["a"]);
+    // The table that is open can be gone when an old draft is opened.
+    expect(exportTables(compiled, 7, options({ format: "sql" })).map((t) => t.name)).toEqual(["a"]);
   });
 
   it("reports progress in rows and honours a row limit", () => {
@@ -404,17 +408,85 @@ describe("export plumbing", () => {
     const big: SchemaSpec = { ...schema, tables: [{ ...schema.tables[0], rows: 5000 }] };
     const tables = compileSchema(big).tables;
     const actual = new TextEncoder().encode(renderText(tables, options({ format: "csv" }))).length;
-    const estimate = estimateBytes(tables, options({ format: "csv" }));
-    expect(Math.abs(estimate - actual) / actual).toBeLessThan(0.1);
+    const { bytes, exact } = estimateSize(tables, options({ format: "csv" }));
+    expect(exact).toBe(false);
+    expect(Math.abs(bytes - actual) / actual).toBeLessThan(0.02);
+    // A small file is not estimated but counted.
+    const small = compileSchema(schema).tables;
+    expect(estimateSize(small, options({ format: "sql", allTables: true }))).toEqual({ bytes: new TextEncoder().encode(renderText(small, options({ format: "sql", allTables: true }))).length, exact: true });
   });
 
   it("names files by format and repairs stored options", () => {
     expect(fileExtension(options({ format: "json" }))).toBe("json");
-    expect(fileExtension(options({ format: "json", json: { ...DEFAULT_EXPORT_OPTIONS.json, layout: "ndjson" } }))).toBe("ndjson");
+    const lines = options({ format: "json", json: { ...DEFAULT_EXPORT_OPTIONS.json, layout: "ndjson" } });
+    expect(fileExtension(lines)).toBe("ndjson");
+    // One file for all tables where the format has a place for them, otherwise a ZIP.
+    expect(fileExtension(options({ format: "json" }), 2)).toBe("json");
+    expect(fileExtension(options({ format: "xlsx" }), 2)).toBe("xlsx");
+    expect(fileExtension(lines, 2)).toBe("zip");
+    expect(fileExtension(options({ format: "csv" }), 2)).toBe("zip");
+    expect(fileExtension(options({ format: "typescript" }))).toBe("ts");
+    expect(fileExtension(options({ format: "prisma" }))).toBe("seed.ts");
     const repaired = normalizeExportOptions({ format: "nope", csv: { delimiter: "\n", quoting: "weird", header: "yes" }, sql: { batch: -4, dialect: "oracle" } });
     expect(repaired.format).toBe("csv");
     expect(repaired.csv).toEqual(DEFAULT_EXPORT_OPTIONS.csv);
     expect(repaired.sql.batch).toBe(1);
     expect(repaired.sql.dialect).toBe("postgres");
+  });
+});
+
+describe("SQL for several tables", () => {
+  const garden = (): CompiledTable[] => compileSchema({ version: 1, seed: "keys", locale: "en-US", tables: (templateOf("clinic")?.build() ?? []).reverse() }).tables;
+  const sql = (patch: Partial<ExportOptions["sql"]> = {}): string => renderText(garden(), options({ format: "sql", allTables: true, sql: { ...DEFAULT_EXPORT_OPTIONS.sql, ...patch } }), { rowLimit: 2 });
+  const places = (text: string, pattern: RegExp): string[] => [...text.matchAll(pattern)].map((m) => m[1]);
+
+  it("creates and fills a table before the ones that point to it, and drops them the other way round", () => {
+    const text = sql({ dropTable: true });
+    const created = places(text, /^CREATE TABLE "(\w+)"/gm);
+    expect(created.indexOf("appointments")).toBeGreaterThan(Math.max(created.indexOf("patients"), created.indexOf("doctors")));
+    expect(created.indexOf("prescriptions")).toBeGreaterThan(created.indexOf("appointments"));
+    expect(places(text, /^DROP TABLE IF EXISTS "(\w+)"/gm)).toEqual([...created].reverse());
+    expect(text.lastIndexOf("DROP TABLE")).toBeLessThan(text.indexOf("CREATE TABLE"));
+  });
+
+  it("declares the keys between the tables, and leaves them out when asked", () => {
+    expect(sql()).toContain('"patient_id" UUID');
+    expect(sql()).toMatch(/FOREIGN KEY \("patient_id"\) REFERENCES "patients" \("id"\)/);
+    expect(sql({ foreignKeys: false })).not.toContain("REFERENCES");
+    // A table that leaves alone has nothing to point to.
+    const [one] = garden();
+    expect(renderText([one], options({ format: "sql" }), { rowLimit: 1 })).not.toContain("REFERENCES");
+  });
+
+  it("gives numbers the room they need", () => {
+    const wide = [col("a", "number", { decimals: 2, low: 0, high: 12_345_678_901_234_567 })];
+    expect(sqlCreateTable("t", wide, DEFAULT_EXPORT_OPTIONS.sql)).toContain("NUMERIC(19, 2)");
+    expect(sqlCreateTable("t", [col("a", "number", { decimals: 2, low: 0, high: 99 })], DEFAULT_EXPORT_OPTIONS.sql)).toContain("NUMERIC(18, 2)");
+  });
+});
+
+describe("names in programs", () => {
+  it("turn table names into names that a language accepts", () => {
+    expect(["order_lines", "categories", "addresses", "news", "2024 sales", "Blog posts", "class", "date", "Größen", "statuses"].map(pascalName)).toEqual(["OrderLine", "Category", "Address", "News", "T2024Sale", "BlogPost", "Class", "DateRow", "Grossen", "Status"]);
+    expect(["order_lines", "URL", "class", "2024 sales"].map(camelName)).toEqual(["orderLines", "url", "classRows", "t2024Sales"]);
+  });
+
+  it("two tables with the same name in code stay apart", () => {
+    const { types, values } = codeNames([{ name: "user", columns: [] }, { name: "users", columns: [] }, { name: "User", columns: [] }]);
+    expect(new Set(types.map((name) => name.toLowerCase())).size).toBe(3);
+    expect(new Set(values.map((name) => name.toLowerCase())).size).toBe(3);
+  });
+
+  it("the models for Prisma name both ends of every relation", () => {
+    const schema = prismaSchema(compileSchema({ version: 1, seed: "p", locale: "en-US", tables: templateOf("shop")?.build() ?? [] }).tables);
+    expect(schema).toContain("model OrderLine {");
+    expect(schema).toContain("  id Int @id");
+    expect(schema).toContain("  customer Customer @relation(fields: [customer_id], references: [id])");
+    expect(schema).toContain("  orders Order[]");
+    expect(schema).toContain('  @@map("order_lines")');
+    const clinic = prismaSchema(compileSchema({ version: 1, seed: "p", locale: "en-US", tables: templateOf("clinic")?.build() ?? [] }).tables);
+    // One each: the other end is a single row, and the key is unique.
+    expect(clinic).toMatch(/appointment_id Int @unique/);
+    expect(clinic).toMatch(/ {2}prescriptions Prescription\?/);
   });
 });

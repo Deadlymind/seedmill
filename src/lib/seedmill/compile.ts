@@ -1,7 +1,7 @@
 import { LOCALES } from "./data/locales";
-import { FieldConfigError, fillMask, getFieldType, type ColumnShape, type CompileEnv, type ForeignColumn } from "./fields";
+import { FieldConfigError, fillMask, getFieldType, type ColumnShape, type CompileEnv, type ForeignColumn, type Link } from "./fields";
 import { cellRoll, cellSeed, hashString, Rng } from "./rng";
-import type { ColumnMeta, FieldError, Gen, Person, Place, RowCtx, SchemaSpec, Value } from "./types";
+import type { ColumnMeta, FieldError, Gen, Person, Place, RowCtx, SchemaSpec, Value, WeedDoses } from "./types";
 
 export const MAX_ROWS = 10_000_000;
 export const MAX_FIELDS = 200;
@@ -9,12 +9,36 @@ export const MAX_TABLES = 12;
 
 export interface Column extends ColumnMeta {
   fixed?: boolean;
+  /** The smallest and the largest value, when they are known. Dates count in milliseconds since 1970. */
+  low?: number;
+  high?: number;
+  /** All texts that can come up, when there are only a few. */
+  choices?: string[];
+  /** Apart from blanks no value comes twice. */
+  unique?: boolean;
+  /** Computed by a formula: the values may be of another kind than the first rows let expect. */
+  loose?: boolean;
+  /** The column of another table (or of this one) that the values come from. */
+  references?: { table: string; column: string };
 }
 
 /** Reads rows of a compiled table. Each reader has its own scratch state, so readers never disturb each other. */
 export interface RowReader {
   row(index: number): Value[];
   cell(index: number, column: number): Value;
+}
+
+/** Something wrong on purpose, and what stood there before. */
+export interface Weed {
+  kind: keyof WeedDoses;
+  /** The row of the finished table, from 0. */
+  row: number;
+  /** The column, or -1 when the whole row is meant. */
+  column: number;
+  before: Value;
+  after: Value;
+  /** For a doubled row: the row it repeats. */
+  of?: number;
 }
 
 export interface CompiledTable extends RowReader {
@@ -24,9 +48,13 @@ export interface CompiledTable extends RowReader {
   columns: Column[];
   /** Problems with single fields. A field with an error produces blanks. */
   errors: FieldError[];
+  /** Things worth knowing that do not stand in the way of an export. */
+  notes: FieldError[];
   /** Problems with the table itself (name, row count). */
   tableErrors: string[];
   createReader(): RowReader;
+  /** Only when weeds were planted: the table without them, and what was planted in a row. */
+  planted?: { clean: CompiledTable; inRow(row: number): Weed[]; doubled: number };
 }
 
 export interface CompiledSchema {
@@ -36,6 +64,17 @@ export interface CompiledSchema {
 }
 
 const PERSON_SLOTS = 4;
+
+/** Texts up to this length in a sample are safe in a VARCHAR(255). */
+const SHORT_TEXT = 150;
+
+/** Rows to look at when a column has to be judged by its values: the first ones, and some from everywhere else. */
+function sampleRows(rows: number): number[] {
+  const out: number[] = [];
+  for (let row = 0; row < Math.min(50, rows); row++) out.push(row);
+  if (rows > 50) for (let k = 1; k <= 50; k++) out.push(50 + Math.floor(((rows - 51) * k) / 50));
+  return [...new Set(out)];
+}
 
 function inferKind(values: Value[]): ColumnShape {
   let seen = false;
@@ -89,7 +128,12 @@ function compileTable(schema: SchemaSpec, tableIndex: number, lookup: TableLooku
     lowerIndex.set(name.toLowerCase(), i);
   });
 
+  const bases = fields.map((f) => hashString(`${schema.seed}\u0000${tableIndex}\u0000${f.name.trim()}`));
   const gens: (Gen | null)[] = new Array(n).fill(null);
+  const picks: (Link["pick"] | null)[] = new Array(n).fill(null);
+  /** For a linked value: the foreign key it follows. */
+  const vias: number[] = new Array(n).fill(-1);
+  const notes: FieldError[] = [];
   const shapes: ColumnShape[] = new Array(n);
   const deps: number[][] = fields.map(() => []);
   const foreignNullable: boolean[] = new Array(n).fill(false);
@@ -101,15 +145,26 @@ function compileTable(schema: SchemaSpec, tableIndex: number, lookup: TableLooku
     shapes[i] = { kind: "string" };
     const type = getFieldType(field.type);
     if (!type) return fail(i, `Unknown field type "${field.type}".`);
+    const resolve = (name: string): number => {
+      const wanted = name.trim();
+      const index = nameIndex.get(wanted) ?? lowerIndex.get(wanted.toLowerCase());
+      if (index === undefined) throw new FieldConfigError(`There is no field called "${wanted}".`);
+      if (index === i) throw new FieldConfigError("A field cannot refer to itself.");
+      if (!deps[i].includes(index)) deps[i].push(index);
+      return index;
+    };
     const env: CompileEnv = {
       locale,
-      resolve(name) {
-        const wanted = name.trim();
-        const index = nameIndex.get(wanted) ?? lowerIndex.get(wanted.toLowerCase());
-        if (index === undefined) throw new FieldConfigError(`There is no field called "${wanted}".`);
-        if (index === i) throw new FieldConfigError("A field cannot refer to itself.");
-        if (!deps[i].includes(index)) deps[i].push(index);
-        return index;
+      rows: Number.isInteger(table.rows) ? Math.min(MAX_ROWS, Math.max(0, table.rows)) : 0,
+      salt: bases[i],
+      resolve,
+      via(name) {
+        if (!name.trim()) throw new FieldConfigError("Choose a foreign key field of this table.");
+        const index = resolve(name);
+        const key = fields[index];
+        if (key.type !== "foreign_key") throw new FieldConfigError(`"${key.name}" is not a foreign key.`);
+        vias[i] = index;
+        return { index, table: typeof key.options.table === "string" ? key.options.table : "" };
       },
       foreign(tableName, fieldName): ForeignColumn {
         if (!tableName || !fieldName) throw new FieldConfigError("Choose the table and column this key refers to.");
@@ -141,12 +196,15 @@ function compileTable(schema: SchemaSpec, tableIndex: number, lookup: TableLooku
         const meta = other.columns[column];
         foreignNullable[i] = meta.nullable;
         const reader = other.createReader();
-        return { kind: meta.kind, decimals: meta.decimals, fixed: meta.fixed, rows: other.rows, read: (row) => reader.cell(row, column) };
+        return { kind: meta.kind, decimals: meta.decimals, fixed: meta.fixed, low: meta.low, high: meta.high, rows: other.rows, read: (row) => reader.cell(row, column) };
       },
     };
     try {
       shapes[i] = type.shape(field.options, env);
       gens[i] = type.create(field.options, env);
+      picks[i] = type.link?.(field.options, env).pick ?? null;
+      const note = type.note?.(field.options, table.rows);
+      if (note) notes.push({ fieldId: field.id, message: note });
     } catch (error) {
       gens[i] = null;
       fail(i, error instanceof FieldConfigError ? error.message : "This field's options are not valid.");
@@ -174,7 +232,6 @@ function compileTable(schema: SchemaSpec, tableIndex: number, lookup: TableLooku
     fail(i, "This field and another one refer to each other in a circle.");
   }
 
-  const bases = fields.map((f) => hashString(`${schema.seed}\u0000${tableIndex}\u0000${f.name.trim()}`));
   const blanks = fields.map((f) => Math.min(100, Math.max(0, Number(f.blank) || 0)) / 100);
   const personBases = Array.from({ length: PERSON_SLOTS }, (_, s) => hashString(`${schema.seed}\u0000${tableIndex}\u0001person${s}`));
   const placeBases = Array.from({ length: PERSON_SLOTS }, (_, s) => hashString(`${schema.seed}\u0000${tableIndex}\u0001place${s}`));
@@ -183,6 +240,7 @@ function compileTable(schema: SchemaSpec, tableIndex: number, lookup: TableLooku
     const values: Value[] = new Array(n).fill(null);
     const stamp = new Int32Array(n).fill(-1);
     const rngs = fields.map(() => new Rng());
+    const linkRng = new Rng();
     const sharedRng = new Rng();
     const persons: Person[] = Array.from({ length: PERSON_SLOTS }, () => ({ first: "", last: "" }));
     const places: Place[] = Array.from({ length: PERSON_SLOTS }, () => ({ city: "", regionName: "", regionCode: "", postal: "" }));
@@ -205,6 +263,11 @@ function compileTable(schema: SchemaSpec, tableIndex: number, lookup: TableLooku
     const ctx: RowCtx = {
       row: 0,
       get: compute,
+      linked(i) {
+        const pick = picks[i];
+        // The key itself decides: when it is blank, there is no row to look into.
+        return pick === null || compute(i) === null ? -1 : pick(linkRng.reseed(cellSeed(bases[i], ctx.row)), ctx.row);
+      },
       person(slot) {
         const p = persons[slot];
         if (personStamp[slot] !== ctx.row) {
@@ -245,42 +308,48 @@ function compileTable(schema: SchemaSpec, tableIndex: number, lookup: TableLooku
   };
 
   const main = createReader();
+  const sampled = sampleRows(Math.min(MAX_ROWS, Math.max(0, Math.trunc(table.rows) || 0)));
 
   // A formula's column type is detected from its first rows unless the user chose one.
   fields.forEach((field, i) => {
     const result = field.options.result;
     if (field.type !== "formula" || !gens[i] || (typeof result === "string" && result !== "auto")) return;
-    const sample: Value[] = [];
-    for (let row = 0; row < Math.min(50, Math.max(0, table.rows)); row++) sample.push(main.cell(row, i));
-    shapes[i] = inferKind(sample);
+    shapes[i] = inferKind(sampled.map((row) => main.cell(row, i)));
   });
 
-  // A text column whose first rows are longer than 255 characters is declared TEXT, not VARCHAR(255).
+  // A column with long texts is declared TEXT, not VARCHAR(255).
   fields.forEach((_, i) => {
     if (shapes[i].kind !== "string" || !gens[i]) return;
     try {
-      for (let row = 0; row < Math.min(50, Math.max(0, table.rows)); row++) {
+      const long = sampled.some((row) => {
         const value = main.cell(row, i);
-        if (typeof value === "string" && value.length > 255) {
-          shapes[i] = { ...shapes[i], kind: "text" };
-          return;
-        }
-      }
+        return typeof value === "string" && value.length > SHORT_TEXT;
+      });
+      if (long) shapes[i] = { ...shapes[i], kind: "text" };
     } catch {
       // A cell that cannot be built is reported where the rows are generated.
     }
   });
 
+  const mayBeBlank = (i: number): boolean => blanks[i] > 0 || foreignNullable[i] || gens[i] === null;
   const columns: Column[] = fields.map((field, i) => {
     const type = getFieldType(field.type);
-    const derived = Boolean(type?.derived);
+    const { type: id, options } = field;
+    const linked = id === "lookup";
+    const computed = Boolean(type?.derived) && !linked;
     return {
       name: field.name.trim() || `field_${i + 1}`,
       kind: shapes[i].kind,
       decimals: shapes[i].decimals,
       fixed: shapes[i].fixed,
-      nullable: blanks[i] > 0 || derived || foreignNullable[i] || gens[i] === null,
+      low: shapes[i].low,
+      high: shapes[i].high,
+      choices: shapes[i].choices,
+      nullable: mayBeBlank(i) || computed || (linked && vias[i] >= 0 && mayBeBlank(vias[i])),
       primary: Boolean(type?.unique) && blanks[i] === 0 && gens[i] !== null,
+      unique: gens[i] !== null && (Boolean(type?.unique) || (id === "foreign_key" && options.distribution === "one")),
+      loose: id === "formula" || undefined,
+      references: id === "foreign_key" && gens[i] ? { table: String(options.table), column: String(options.field).trim() } : undefined,
     };
   });
 
@@ -290,6 +359,7 @@ function compileTable(schema: SchemaSpec, tableIndex: number, lookup: TableLooku
     rows: Number.isInteger(table.rows) && table.rows >= 0 ? Math.min(table.rows, MAX_ROWS) : 0,
     columns,
     errors,
+    notes,
     tableErrors,
     row: main.row,
     cell: main.cell,

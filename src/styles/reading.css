@@ -1,0 +1,147 @@
+/* Questions, answers and the policy: a heading on the left, what it means on the right. */
+.reading h1 {
+  max-width: 13ch;
+}
+.reading .lead {
+  max-width: 44ch;
+  margin-block: 24px 0;
+  font-size: clamp(19px, 1.8vw, 23px);
+  line-height: 1.45;
+}
+.find {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  margin-block: 36px 0;
+  padding-inline: 18px;
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+  background: var(--paper);
+}
+.find:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.find svg {
+  flex: none;
+}
+.find input {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 19px;
+}
+.find input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.find [role="status"] {
+  flex: none;
+  color: var(--muted);
+  font-size: 15px;
+}
+.answers {
+  display: grid;
+  grid-template-columns: minmax(200px, 4fr) 8fr;
+  gap: 14px 56px;
+  margin-block-start: clamp(44px, 5vw, 76px);
+}
+.answers h2 {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  font-size: clamp(26px, 2.5vw, 34px);
+  line-height: 1.08;
+}
+.answers > div {
+  display: grid;
+  gap: 16px;
+  max-width: 68ch;
+  align-content: start;
+}
+.answers details {
+  border-block-end: 1px solid var(--line);
+}
+.answers details + details {
+  margin-block-start: -16px;
+}
+.answers summary {
+  display: flex;
+  align-items: start;
+  gap: 14px;
+  padding-block: 16px;
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1.35;
+  list-style: none;
+  cursor: pointer;
+}
+.answers summary::-webkit-details-marker {
+  display: none;
+}
+/* A seed. When the answer is open, it has sprouted. */
+.answers summary::before {
+  content: "";
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-block-start: 2px;
+  background: var(--leaf);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cellipse cx='11' cy='13' rx='4.5' ry='6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.answers details[open] summary::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cellipse cx='11' cy='17.5' rx='4' ry='4'/%3E%3Cpath d='M10 15V9C6 9.5 2.5 7 2 2c5-.5 8 1.5 9 5.500C12 3.5 15 1.5 20 2c-.5 5-4 7.5-8 7v6z'/%3E%3C/svg%3E");
+}
+.answers summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.answers details p {
+  padding-block-end: 22px;
+  padding-inline-start: 36px;
+}
+.kept ul {
+  padding-inline-start: 1.1em;
+  list-style: disc;
+}
+.kept .btn {
+  justify-self: start;
+}
+.nothing {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-block-start: 48px;
+  font-size: 19px;
+}
+.reading > .quiet {
+  margin-block-start: 72px;
+}
+.reading-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 40px;
+  margin-block-start: clamp(56px, 7vw, 104px);
+  padding-block-start: 32px;
+  border-block-start: 14px solid var(--soil);
+}
+.reading-end span {
+  max-width: 48ch;
+  font-size: 19px;
+}
+@media (max-width: 860px) {
+  .answers {
+    grid-template-columns: 1fr;
+  }
+  .answers h2 {
+    position: static;
+  }
+}

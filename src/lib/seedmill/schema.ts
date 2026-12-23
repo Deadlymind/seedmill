@@ -2,7 +2,7 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 import { MAX_FIELDS, MAX_ROWS, MAX_TABLES } from "./compile";
 import { isLocaleId } from "./data/locales";
 import { defaultOptions, getFieldType } from "./fields";
-import type { FieldSpec, Options, OptionValue, SchemaSpec, TableSpec } from "./types";
+import type { FieldSpec, Options, OptionValue, SchemaSpec, TableSpec, WeedDoses } from "./types";
 
 let idCounter = 0;
 
@@ -56,6 +56,23 @@ function cleanOptions(type: string, input: unknown): Options {
   return out;
 }
 
+export const NO_WEEDS: WeedDoses = { missing: 0, doubled: 0, misspelt: 0, range: 0, broken: 0 };
+/** More than half of a column gone wrong is no longer dirt. */
+export const MAX_DOSE = 50;
+
+export const hasWeeds = (weeds: WeedDoses | undefined): weeds is WeedDoses => weeds !== undefined && Object.values(weeds).some((dose) => dose > 0);
+
+function cleanWeeds(input: unknown): WeedDoses | undefined {
+  if (!input || typeof input !== "object") return undefined;
+  const src = input as Record<string, unknown>;
+  const out = { ...NO_WEEDS };
+  for (const key of Object.keys(out) as (keyof WeedDoses)[]) {
+    const dose = src[key];
+    if (typeof dose === "number" && Number.isFinite(dose)) out[key] = Math.min(MAX_DOSE, Math.max(0, Math.round(dose * 10) / 10));
+  }
+  return hasWeeds(out) ? out : undefined;
+}
+
 /**
  * Checks and repairs a schema that came from a file, a link or local storage.
  * Throws an Error with a readable message when the input is not a schema at all.
@@ -82,9 +99,11 @@ export function normalizeSchema(input: unknown): SchemaSpec {
         type,
         blank: clampInt(f.blank, 0, 100, 0),
         options: cleanOptions(type, f.options),
+        ...(f.clean === true ? { clean: true } : {}),
       };
     });
-    return { id: newId("t"), name, rows: clampInt(t.rows, 0, MAX_ROWS, 100), fields };
+    const weeds = cleanWeeds(t.weeds);
+    return { id: newId("t"), name, rows: clampInt(t.rows, 0, MAX_ROWS, 100), fields, ...(weeds ? { weeds } : {}) };
   });
 
   return {
@@ -108,8 +127,9 @@ export function portableSchema(schema: SchemaSpec): unknown {
         const defaults = defaultOptions(f.type);
         const options: Options = {};
         for (const [key, value] of Object.entries(f.options)) if (defaults[key] !== value) options[key] = value;
-        return { name: f.name, type: f.type, ...(f.blank ? { blank: f.blank } : {}), ...(Object.keys(options).length ? { options } : {}) };
+        return { name: f.name, type: f.type, ...(f.blank ? { blank: f.blank } : {}), ...(Object.keys(options).length ? { options } : {}), ...(f.clean ? { clean: true } : {}) };
       }),
+      ...(hasWeeds(t.weeds) ? { weeds: Object.fromEntries(Object.entries(t.weeds).filter(([, dose]) => dose > 0)) } : {}),
     })),
   };
 }
@@ -151,7 +171,36 @@ export function decodeSchema(text: string): SchemaSpec {
   return normalizeSchema(json);
 }
 
-/** Renames a field and keeps foreign keys that point at it working. */
+const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A formula with another name for one of its fields. Texts, numbers and the names of functions stay as they are. */
+export function renameInFormula(source: string, old: string, name: string): string {
+  const plain = /^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) && !["row", "true", "false", "null"].includes(name.toLowerCase());
+  return source.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\d[\w.]*|\[([^\]]*)\]|([A-Za-z_][A-Za-z0-9_.]*)(\s*\()?/g, (all, bracketed: string | undefined, word: string | undefined, call: string | undefined) => {
+    const found = bracketed ?? (call ? undefined : word);
+    if (found === undefined || !same(found, old)) return all;
+    // A field called "row" can only be meant in brackets.
+    if (word !== undefined && ["row", "true", "false", "null"].includes(word.toLowerCase())) return all;
+    return plain ? name : `[${name}]`;
+  });
+}
+
+/** The same for a template: {{old|lower}} becomes {{new|lower}}. */
+export function renameInTemplate(source: string, old: string, name: string): string {
+  return source.replace(/\{\{([^{}|]*)((?:\|[^{}]*)?)\}\}/g, (all, found: string, filters: string) => (same(found, old) && !same(found, "row") ? `{{${name}${filters}}}` : all));
+}
+
+/** What a field says about other fields of its table, with another name for one of them. */
+function follow(field: FieldSpec, old: string, name: string): FieldSpec {
+  const change = (key: string, value: string): FieldSpec => (field.options[key] === value ? field : { ...field, options: { ...field.options, [key]: value } });
+  const text = (key: string): string => (typeof field.options[key] === "string" ? (field.options[key] as string) : "");
+  if (field.type === "formula") return change("formula", renameInFormula(text("formula"), old, name));
+  if (field.type === "template") return change("template", renameInTemplate(text("template"), old, name));
+  if (field.type === "lookup" && same(text("via"), old)) return change("via", name);
+  return field;
+}
+
+/** Renames a field and keeps everything that names it working: foreign keys, linked values, formulas and templates. */
 export function renameField(schema: SchemaSpec, tableId: string, fieldId: string, name: string): SchemaSpec {
   const table = schema.tables.find((t) => t.id === tableId);
   const old = table?.fields.find((f) => f.id === fieldId)?.name;
@@ -162,16 +211,25 @@ export function renameField(schema: SchemaSpec, tableId: string, fieldId: string
   const ambiguous =
     table.fields.some((o) => o.id !== fieldId && (o.name === old || o.name === name)) ||
     schema.tables.some((t) => t.id !== tableId && t.name === table.name);
+  // Without a name there is nothing that others could refer to: they keep the old one until there is a new one.
+  const quiet = ambiguous || !old.trim() || !name.trim();
   return {
     ...schema,
-    tables: schema.tables.map((t) => ({
-      ...t,
-      fields: t.fields.map((f) => {
-        if (t.id === tableId && f.id === fieldId) return { ...f, name };
-        if (!ambiguous && f.type === "foreign_key" && f.options.table === table.name && f.options.field === old) return { ...f, options: { ...f.options, field: name } };
-        return f;
-      }),
-    })),
+    tables: schema.tables.map((t) => {
+      // The table that a linked value of this table looks into.
+      const target = (f: FieldSpec) => t.fields.find((key) => key.type === "foreign_key" && typeof f.options.via === "string" && same(key.name, f.options.via))?.options.table;
+      return {
+        ...t,
+        fields: t.fields.map((f) => {
+          if (t.id === tableId && f.id === fieldId) return { ...f, name };
+          if (quiet) return f;
+          let next = t.id === tableId ? follow(f, old, name) : f;
+          const table_ = f.type === "foreign_key" ? f.options.table : f.type === "lookup" ? target(f) : undefined;
+          if (table_ === table.name && f.options.field === old) next = { ...next, options: { ...next.options, field: name } };
+          return next;
+        }),
+      };
+    }),
   };
 }
 

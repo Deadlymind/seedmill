@@ -161,7 +161,8 @@ describe("field types", () => {
 
   it("every type generates values in every locale without errors", () => {
     for (const locale of LOCALE_IDS) {
-      const fields = FIELD_TYPES.filter((t) => t.id !== "foreign_key").map((t) => field(`c_${t.id}`, t.id));
+      // Keys and linked values need a second table. relations.test.ts covers them.
+      const fields = FIELD_TYPES.filter((t) => t.id !== "foreign_key" && t.id !== "lookup").map((t) => field(`c_${t.id}`, t.id));
       const compiled = compileSchema(schemaOf(fields, 40, "all-types", locale));
       expect(compiled.tables[0].errors).toEqual([]);
       expect(compiled.ok).toBe(true);

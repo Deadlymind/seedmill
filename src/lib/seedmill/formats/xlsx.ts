@@ -1,5 +1,6 @@
 import { strToU8, Zip, ZipDeflate } from "fflate";
 import type { Column } from "../compile";
+import { parseDateInput, parseTimeInput } from "../datefmt";
 import type { Value } from "../types";
 import { xmlAttribute, xmlEscape } from "./text";
 
@@ -11,7 +12,13 @@ import { xmlAttribute, xmlEscape } from "./text";
 
 /** Excel's hard limit on rows in one sheet, including the header row. */
 export const XLSX_MAX_ROWS = 1048576;
-const MAX_CELL_CHARS = 32767;
+/** Excel's hard limit on the length of a text. */
+export const MAX_CELL_CHARS = 32767;
+/** A ZIP without the 64-bit extension ends at 4 GB, for each file in it and for the whole. */
+export const ZIP_LIMIT = 4_294_967_295;
+/** The same rows give the same file, so no entry carries the time it was made. */
+export const ZIP_DATE = new Date(1980, 0, 1);
+export const TOO_LARGE = "This file would grow beyond 4 GB, which an Excel or ZIP file cannot hold. Choose fewer rows or another format.";
 
 export interface SheetPlan {
   name: string;
@@ -46,11 +53,13 @@ const NS_PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships
 
 const STYLES =
   `${XML_HEAD}<styleSheet xmlns="${NS_MAIN}">` +
+  '<numFmts count="3"><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd"/><numFmt numFmtId="165" formatCode="yyyy\\-mm\\-dd\\ hh:mm:ss"/><numFmt numFmtId="166" formatCode="hh:mm:ss"/></numFmts>' +
   '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
   '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+  '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+  '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   "</styleSheet>";
 
@@ -73,9 +82,26 @@ function columnWidth(column: Column): number {
   }
 }
 
+/** Excel writes signs that XML cannot carry as _x000D_. So a text that already looks like that needs an escape as well. */
+const cellText = (text: string): string => xmlEscape(text.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, "_x005F_").replaceAll("\r", "_x000D_"));
+
 function textCell(ref: string, text: string, style = ""): string {
-  const clipped = text.length > MAX_CELL_CHARS ? text.slice(0, MAX_CELL_CHARS) : text;
-  return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${xmlEscape(clipped).replaceAll("\r", "")}</t></is></c>`;
+  return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${cellText(text)}</t></is></c>`;
+}
+
+/** Excel counts days from 1900 and believes that 1900 was a leap year. Before March 1900 its count is off by one. */
+const FIRST_DAY = 61;
+
+/** The style and the number for a date or a time, or null when Excel cannot count it. */
+export function excelMoment(text: string, kind: Column["kind"]): { style: number; value: number } | null {
+  if (kind === "time") {
+    const seconds = parseTimeInput(text);
+    return Number.isNaN(seconds) ? null : { style: 4, value: Number((seconds / 86400).toFixed(10)) };
+  }
+  if (kind !== "date" && kind !== "datetime") return null;
+  const day = parseDateInput(text) / 86_400_000 + 25569;
+  // A comparison with NaN is false, so a text that is no date ends here as well.
+  return day >= FIRST_DAY && day < 2958466 ? { style: kind === "date" ? 2 : 3, value: Number(day.toFixed(10)) } : null;
 }
 
 export class XlsxStream {
@@ -83,11 +109,21 @@ export class XlsxStream {
   private pending: Uint8Array[] = [];
   private sheet: ZipDeflate | null = null;
   private letters: string[] = [];
+  private kinds: Column["kind"][] = [];
   private rowNumber = 0;
+  private written = 0;
+  private packed = 0;
+  /** Texts that were cut, because a cell holds no more. */
+  cut = 0;
 
-  constructor(private readonly sheets: SheetPlan[]) {
+  constructor(
+    private readonly sheets: SheetPlan[],
+    private readonly dates = true,
+  ) {
     this.zip = new Zip((error, chunk) => {
       if (error) throw error;
+      this.packed += chunk.length;
+      if (this.packed > ZIP_LIMIT) throw new Error(TOO_LARGE);
       this.pending.push(chunk);
     });
     const count = sheets.length;
@@ -123,6 +159,7 @@ export class XlsxStream {
 
   private file(name: string, content: string) {
     const entry = new ZipDeflate(name, { level: 6 });
+    entry.mtime = ZIP_DATE;
     this.zip.add(entry);
     entry.push(strToU8(content), true);
   }
@@ -138,7 +175,10 @@ export class XlsxStream {
   beginSheet(index: number, header: boolean) {
     const plan = this.sheets[index];
     this.letters = plan.columns.map((_, i) => columnLetters(i));
+    this.kinds = plan.columns.map((column) => column.kind);
+    this.written = 0;
     this.sheet = new ZipDeflate(`xl/worksheets/sheet${index + 1}.xml`, { level: 4 });
+    this.sheet.mtime = ZIP_DATE;
     this.zip.add(this.sheet);
     this.rowNumber = 0;
     let xml = `${XML_HEAD}<worksheet xmlns="${NS_MAIN}">`;
@@ -163,11 +203,23 @@ export class XlsxStream {
         if (value === null) continue;
         if (typeof value === "number") xml += `<c r="${letters[i]}${r}"><v>${value}</v></c>`;
         else if (typeof value === "boolean") xml += `<c r="${letters[i]}${r}" t="b"><v>${value ? 1 : 0}</v></c>`;
-        else xml += textCell(letters[i] + r, value);
+        else {
+          const moment = this.dates ? excelMoment(value, this.kinds[i]) : null;
+          if (moment) xml += `<c r="${letters[i]}${r}" s="${moment.style}"><v>${moment.value}</v></c>`;
+          else {
+            const long = value.length > MAX_CELL_CHARS;
+            if (long) this.cut++;
+            // A sign that takes two places must not be cut in half.
+            xml += textCell(letters[i] + r, long ? value.slice(0, MAX_CELL_CHARS).replace(/[\uD800-\uDBFF]$/, "") : value);
+          }
+        }
       }
       xml += "</row>";
     }
-    this.sheet.push(strToU8(xml));
+    const bytes = strToU8(xml);
+    this.written += bytes.length;
+    if (this.written > ZIP_LIMIT) throw new Error(TOO_LARGE);
+    this.sheet.push(bytes);
   }
 
   endSheet() {

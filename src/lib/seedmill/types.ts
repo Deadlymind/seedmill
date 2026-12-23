@@ -15,6 +15,8 @@ export interface FieldSpec {
   /** Percent of rows left blank, 0 to 100. */
   blank: number;
   options: Options;
+  /** Weeds stay out of this column. */
+  clean?: boolean;
 }
 
 export interface TableSpec {
@@ -22,6 +24,7 @@ export interface TableSpec {
   name: string;
   rows: number;
   fields: FieldSpec[];
+  weeds?: WeedDoses;
 }
 
 export interface SchemaSpec {
@@ -29,6 +32,15 @@ export interface SchemaSpec {
   seed: string;
   locale: LocaleId;
   tables: TableSpec[];
+}
+
+/** Errors planted on purpose, in percent of the values of a column (doubled: of the rows). */
+export interface WeedDoses {
+  missing: number;
+  doubled: number;
+  misspelt: number;
+  range: number;
+  broken: number;
 }
 
 /** What a column holds, used to pick SQL column types and spreadsheet cell types. */
@@ -77,6 +89,8 @@ export interface RowCtx {
   row: number;
   /** Value of another field of the same row, by index. Computed on demand. */
   get(index: number): Value;
+  /** The row of the other table that a foreign key of this row points to, or -1 when it is blank. */
+  linked(index: number): number;
   person(slot: number): Person;
   place(slot: number): Place;
 }
@@ -99,6 +113,8 @@ export type OptionDef = {
   | { type: "datetime"; default: string }
   | { type: "time"; default: string }
   | { type: "reference"; default: string }
+  /** A foreign key of the same table, and a column of the table it leads to. */
+  | { type: "link"; default: string }
 );
 
 export type FieldGroup = "ids" | "person" | "location" | "datetime" | "number" | "text" | "internet" | "derived";

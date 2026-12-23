@@ -1,62 +1,55 @@
-import { LanguageMenu } from "../../app/language";
+"use client";
+import { Menu } from "lucide-react";
 import Link from "next/link";
-import { ArrowRight, Menu } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { navLinks } from "@/lib/site";
-import { Logo } from "./logo";
-import { ThemeToggle } from "./theme-toggle";
+import { usePathname } from "next/navigation";
+import { LanguageMenu } from "@/app/language";
+import { DesignSwitch } from "@/design/DesignSwitch";
+import { LoadoutButton } from "@/kit";
+import { pages } from "@/lib/site";
+import { closeFlyout, Flyout } from "./flyout";
+import { ThemeButton } from "./theme-button";
 
+/** The head of every page. On a phone the pages fold into a menu. */
 export function SiteHeader() {
+  const here = usePathname();
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex min-h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
-        <Logo />
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
-          {navLinks.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="ms-auto flex items-center gap-1.5">
-          <LanguageMenu />
-          <ThemeToggle />
-          <Button asChild size="lg" className="hidden sm:inline-flex">
-            <Link href="/generator/">
-              Open the generator <ArrowRight />
-            </Link>
-          </Button>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu">
-                <Menu />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-72">
-              <SheetHeader>
-                <SheetTitle>Menu</SheetTitle>
-              </SheetHeader>
-              <nav className="flex flex-col gap-1 px-4" aria-label="Mobile">
-                {navLinks.map((l) => (
-                  <Link key={l.href} href={l.href} className="rounded-md px-3 py-2 text-sm hover:bg-muted">
-                    {l.label}
-                  </Link>
-                ))}
-                <Button asChild className="mt-3 h-auto min-h-9 whitespace-normal">
-                  <Link href="/generator/">
-                    Open the generator <ArrowRight />
-                  </Link>
-                </Button>
-              </nav>
-            </SheetContent>
-          </Sheet>
-        </div>
+    <header className="site-head">
+      <Link href="/" className="brand" aria-current={here === "/" ? "page" : undefined} translate="no">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a small drawing that is its own best size */}
+        <img src="/kit/icons/seedmill.svg" alt="" width={34} height={34} />
+        <span>SeedMill</span>
+      </Link>
+      <nav className="site-pages" aria-label="Main">
+        {pages.map(({ href, title }) => (
+          <Link key={href} href={href} aria-current={here === href ? "page" : undefined}>
+            {title}
+          </Link>
+        ))}
+      </nav>
+      <div className="site-tools">
+        <DesignSwitch here="new" />
+        <LanguageMenu />
+        <ThemeButton />
+        <Flyout className="icon-button pages-button" label="Menu" title="Menu" button={<Menu size={22} aria-hidden="true" />}>
+          <nav aria-label="Main">
+            {pages.map(({ href, title }) => (
+              <Link key={href} href={href} className="choice" aria-current={here === href ? "page" : undefined} onClick={(event) => closeFlyout(event.currentTarget)}>
+                {title}
+              </Link>
+            ))}
+          </nav>
+          <DesignSwitch here="new" row className="choice" />
+        </Flyout>
+        <LoadoutButton />
       </div>
     </header>
+  );
+}
+
+export function SkipLink() {
+  return (
+    <a className="skip" href="#main">
+      Skip to the content
+    </a>
   );
 }

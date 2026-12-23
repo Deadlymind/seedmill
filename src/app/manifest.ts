@@ -1,17 +1,13 @@
 import type { MetadataRoute } from "next";
+import { appManifest } from "@/kit/manifest";
 import { siteConfig } from "@/lib/site";
 
 export const dynamic = "force-static";
 
 export default function manifest(): MetadataRoute.Manifest {
-  return {
-    name: `${siteConfig.name} — ${siteConfig.tagline}`,
-    short_name: siteConfig.name,
+  return appManifest("seedmill", {
     description: siteConfig.description,
-    start_url: "/generator/",
-    display: "standalone",
-    background_color: "#fdfefb",
-    theme_color: "#4d7c0f",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
-  };
+    themeColor: "#e6f1d2",
+    backgroundColor: "#e6f1d2",
+  });
 }

@@ -3,7 +3,7 @@ import { COUNTRIES, type LocaleData } from "./data/locales";
 import { compileDateFormat, parseDateInput, parseTimeInput } from "./datefmt";
 import { asciiSlug, compileFormula, compileTemplate } from "./formula";
 import { compileRegex } from "./regexgen";
-import type { Rng } from "./rng";
+import { cellRoll, mix32, type Rng } from "./rng";
 import type { FieldGroup, Gen, OptionDef, Options, Value, ValueKind } from "./types";
 
 /** Thrown by a field type when its options cannot produce data. The message is shown next to the field. */
@@ -14,6 +14,11 @@ export interface ColumnShape {
   decimals?: number;
   /** Write numbers with exactly `decimals` digits (12.50, not 12.5) in text formats. */
   fixed?: boolean;
+  /** The smallest and the largest value, when the options set them. Dates count in milliseconds since 1970. */
+  low?: number;
+  high?: number;
+  /** All texts that can come up, when there are only a few. */
+  choices?: string[];
 }
 
 export interface ForeignColumn extends ColumnShape {
@@ -21,12 +26,24 @@ export interface ForeignColumn extends ColumnShape {
   read(row: number): Value;
 }
 
+/** How a foreign key finds its row in the other table. */
+export interface Link {
+  column: ForeignColumn;
+  pick(rng: Rng, row: number): number;
+}
+
 export interface CompileEnv {
   locale: LocaleData;
+  /** Rows of the table the field belongs to. */
+  rows: number;
+  /** A number from the seed and the name of the field, for decisions that concern the whole column. */
+  salt: number;
   /** Index of a field of the same table. Records the dependency and throws for unknown names. */
   resolve(name: string): number;
   /** A column of another table, for foreign keys. Throws when it does not exist. */
   foreign(table: string, field: string): ForeignColumn;
+  /** A foreign key field of the same table by its name, and the table it points to. */
+  via(name: string): { index: number; table: string };
 }
 
 export interface FieldTypeDef {
@@ -44,6 +61,10 @@ export interface FieldTypeDef {
   suggestedName: string;
   shape(options: Options, env: CompileEnv): ColumnShape;
   create(options: Options, env: CompileEnv): Gen;
+  /** Only for foreign keys. */
+  link?(options: Options, env: CompileEnv): Link;
+  /** Something worth knowing that does not stop an export. */
+  note?(options: Options, rows: number): string | null;
 }
 
 export const GROUPS: { id: FieldGroup; label: string }[] = [
@@ -75,6 +96,18 @@ const flag = (o: Options, key: string, fallback: boolean): boolean => {
   return typeof v === "boolean" ? v : fallback;
 };
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** The two ends of a range, whichever way round they were entered. */
+const ends = (o: Options, min: number, max: number): { low: number; high: number } => {
+  const a = num(o, "min", min);
+  const b = num(o, "max", max);
+  return { low: Math.min(a, b), high: Math.max(a, b) };
+};
+/** The same for dates. Nothing when one of them cannot be read. */
+const days = (o: Options, from: string, to: string): { low?: number; high?: number } => {
+  const a = parseDateInput(str(o, "from", from));
+  const b = parseDateInput(str(o, "to", to));
+  return Number.isNaN(a) || Number.isNaN(b) ? {} : { low: Math.min(a, b), high: Math.max(a, b) };
+};
 const cap = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** `#` becomes a digit, `A` an upper-case letter, anything else stays. */
@@ -201,6 +234,9 @@ function parseList(text: string): { values: string[]; weights: number[] } {
 }
 
 const T: FieldTypeDef[] = [];
+
+const INT32 = 2147483647;
+const INEXACT = "Whole numbers beyond 9,007,199,254,740,991 are not exact: their last digits can change.";
 const text = (): ColumnShape => ({ kind: "string" });
 
 // ---------------------------------------------------------------- IDs and keys
@@ -235,6 +271,7 @@ T.push({
     { key: "pad", label: "Zero-pad to", type: "number", default: 0, min: 0, max: 20, step: 1, help: "Digits. 0 leaves the number as it is." },
   ],
   shape: (o) => ({ kind: str(o, "prefix", "") || num(o, "pad", 0) > 0 ? "string" : "bigint" }),
+  note: (o, rows) => (Math.abs(num(o, "start", 1000)) + Math.abs(num(o, "step", 1)) * rows > Number.MAX_SAFE_INTEGER ? INEXACT : null),
   create: (o) => {
     const start = Math.trunc(num(o, "start", 1000));
     const step = Math.trunc(num(o, "step", 1)) || 1;
@@ -297,6 +334,54 @@ T.push({
   },
 });
 
+/** Puts the numbers from 0 to size - 1 in another order. The same key gives the same order, and no two rows share a place. */
+export function shuffled(index: number, size: number, key: number): number {
+  if (size < 2) return 0;
+  // A small Feistel network over the next power of four. Places outside the table are sent on until they land inside.
+  const half = Math.ceil((32 - Math.clz32(size - 1)) / 2) || 1;
+  const mask = 2 ** half - 1;
+  let at = index;
+  do {
+    let left = Math.floor(at / 2 ** half);
+    let right = at & mask;
+    for (let round = 0; round < 4; round++) [left, right] = [right, (left ^ mix32(right ^ Math.imul(key + round, 0x9e3779b1))) & mask];
+    at = left * 2 ** half + right;
+  } while (at >= size);
+  return at;
+}
+
+/** Splits `children` rows, in order, among `parents` rows: each gets its share, some more and some less. */
+export function sharedOut(child: number, children: number, parents: number, key: number): number {
+  // Where the rows of a parent begin. The offset stays below half a share, so the limits never cross.
+  const begin = (parent: number): number => (parent <= 0 ? 0 : parent >= parents ? children : Math.round(((parent + (cellRoll(key, parent) - 0.5) * 0.8) * children) / parents));
+  let low = 0;
+  let high = parents - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (begin(middle) <= child) low = middle;
+    else high = middle - 1;
+  }
+  return low;
+}
+
+function linkOf(o: Options, env: CompileEnv): Link {
+  const table = str(o, "table", "");
+  const column = env.foreign(table, str(o, "field", ""));
+  const rows = column.rows;
+  if (rows < 1) throw new FieldConfigError("The table this key refers to has no rows.");
+  switch (str(o, "distribution", "uniform")) {
+    case "skewed":
+      return { column, pick: (rng) => Math.min(rows - 1, Math.floor(rows * Math.pow(rng.next53(), 3))) };
+    case "grouped":
+      return { column, pick: (_, row) => sharedOut(row, env.rows, rows, env.salt) };
+    case "one":
+      if (env.rows > rows) throw new FieldConfigError(`One each is not possible: "${table}" has only ${rows.toLocaleString("en-US")} rows.`);
+      return { column, pick: (_, row) => shuffled(row, rows, env.salt) };
+    default:
+      return { column, pick: (rng) => rng.int(0, rows - 1) };
+  }
+}
+
 T.push({
   id: "foreign_key",
   label: "Foreign key",
@@ -310,26 +395,23 @@ T.push({
       label: "Spread",
       type: "select",
       default: "uniform",
-      help: "Skewed gives a few parent rows many children and most only a few, like real customers and orders.",
+      help: "How many rows each row of the other table gets.",
       choices: [
         { value: "uniform", label: "Even" },
         { value: "skewed", label: "Skewed" },
+        { value: "grouped", label: "Side by side" },
+        { value: "one", label: "One each" },
       ],
     },
   ],
   shape: (o, env) => {
-    const column = env.foreign(str(o, "table", ""), str(o, "field", ""));
-    return { kind: column.kind, decimals: column.decimals, fixed: column.fixed };
+    const { kind, decimals, fixed, low, high } = env.foreign(str(o, "table", ""), str(o, "field", ""));
+    return { kind, decimals, fixed, low, high };
   },
+  link: linkOf,
   create: (o, env) => {
-    const column = env.foreign(str(o, "table", ""), str(o, "field", ""));
-    const skewed = str(o, "distribution", "uniform") === "skewed";
-    const rows = column.rows;
-    if (rows < 1) throw new FieldConfigError("The table this key refers to has no rows.");
-    return (rng) => {
-      const index = skewed ? Math.min(rows - 1, Math.floor(rows * Math.pow(rng.next53(), 3))) : rng.int(0, rows - 1);
-      return column.read(index);
-    };
+    const { column, pick } = linkOf(o, env);
+    return (rng, row) => column.read(pick(rng, row));
   },
 });
 
@@ -657,7 +739,7 @@ const coordinate = (id: string, label: string, limit: number, example: string): 
     { key: "max", label: "Maximum", type: "number", default: limit, min: -limit, max: limit },
     { key: "decimals", label: "Decimals", type: "number", default: 6, min: 0, max: 8, step: 1 },
   ],
-  shape: (o) => ({ kind: "number", decimals: clamp(Math.trunc(num(o, "decimals", 6)), 0, 8) }),
+  shape: (o) => ({ kind: "number", decimals: clamp(Math.trunc(num(o, "decimals", 6)), 0, 8), ...ends(o, -limit, limit) }),
   create: (o) => {
     const min = clamp(num(o, "min", -limit), -limit, limit);
     const max = clamp(num(o, "max", limit), -limit, limit);
@@ -684,7 +766,7 @@ T.push({
     { key: "format", label: "Format", type: "select", default: "YYYY-MM-DD", choices: DATE_FORMATS },
     customFormatOption,
   ],
-  shape: (o) => ({ kind: str(o, "format", "YYYY-MM-DD") === "YYYY-MM-DD" ? "date" : "string" }),
+  shape: (o) => (str(o, "format", "YYYY-MM-DD") === "YYYY-MM-DD" ? { kind: "date", ...days(o, "2020-01-01", "2026-12-31") } : { kind: "string" }),
   create: (o) => {
     let from = parseDateInput(str(o, "from", "2020-01-01"));
     let to = parseDateInput(str(o, "to", "2026-12-31"));
@@ -723,8 +805,9 @@ T.push({
   ],
   shape: (o) => {
     const format = str(o, "format", "YYYY-MM-DD HH:mm:ss");
-    if (format === "YYYY-MM-DD HH:mm:ss") return { kind: "datetime" };
-    if (format === "YYYY-MM-DD[T]HH:mm:ss[Z]") return { kind: "datetimetz" };
+    const range = str(o, "mode", "random") === "sequence" ? {} : days(o, "2024-01-01T00:00", "2026-12-31T23:59");
+    if (format === "YYYY-MM-DD HH:mm:ss") return { kind: "datetime", ...range };
+    if (format === "YYYY-MM-DD[T]HH:mm:ss[Z]") return { kind: "datetimetz", ...range };
     if (format === "X" || format === "x") return { kind: "bigint" };
     return { kind: "string" };
   },
@@ -820,7 +903,6 @@ T.push({
   },
 });
 
-const INT32 = 2147483647;
 
 T.push({
   id: "integer",
@@ -833,7 +915,11 @@ T.push({
     { key: "max", label: "Maximum", type: "number", default: 1000, step: 1 },
     ...distributionOptions,
   ],
-  shape: (o) => ({ kind: Math.max(Math.abs(num(o, "min", 0)), Math.abs(num(o, "max", 1000))) > INT32 ? "bigint" : "integer" }),
+  shape: (o) => {
+    const { low, high } = ends(o, 0, 1000);
+    return { kind: Math.max(Math.abs(low), Math.abs(high)) > INT32 ? "bigint" : "integer", low, high };
+  },
+  note: (o) => (Math.max(Math.abs(num(o, "min", 0)), Math.abs(num(o, "max", 1000))) > Number.MAX_SAFE_INTEGER ? INEXACT : null),
   create: (o) => {
     let min = Math.ceil(num(o, "min", 0));
     let max = Math.floor(num(o, "max", 1000));
@@ -857,7 +943,12 @@ T.push({
     ...distributionOptions,
     { key: "fixed", label: "Keep trailing zeros (12.50)", type: "boolean", default: false },
   ],
-  shape: (o) => ({ kind: "number", decimals: clamp(Math.trunc(num(o, "decimals", 2)), 0, 10), fixed: flag(o, "fixed", false) }),
+  shape: (o) => ({
+    kind: "number",
+    decimals: clamp(Math.trunc(num(o, "decimals", 2)), 0, 10),
+    fixed: flag(o, "fixed", false),
+    ...ends(o, 0, 100),
+  }),
   create: (o) => {
     const decimals = clamp(Math.trunc(num(o, "decimals", 2)), 0, 10);
     const sample = numberSampler(o, num(o, "min", 0), num(o, "max", 100));
@@ -890,7 +981,8 @@ T.push({
   ],
   shape: (o) => {
     const decimals = currencyOf(o).decimals;
-    return str(o, "format", "number") === "number" ? { kind: "number", decimals, fixed: true } : { kind: "string" };
+    if (str(o, "format", "number") !== "number") return { kind: "string" };
+    return { kind: "number", decimals, fixed: true, ...ends(o, 1, 500) };
   },
   create: (o) => {
     const code = currencyOf(o).code;
@@ -933,7 +1025,8 @@ T.push({
     const decimals = clamp(Math.trunc(num(o, "decimals", 1)), 0, 6);
     const format = str(o, "format", "number");
     if (format === "sign") return { kind: "string" };
-    return { kind: "number", decimals: format === "fraction" ? decimals + 2 : decimals };
+    const { low, high } = ends(o, 0, 100);
+    return format === "fraction" ? { kind: "number", decimals: decimals + 2, low: low / 100, high: high / 100 } : { kind: "number", decimals, low, high };
   },
   create: (o) => {
     const decimals = clamp(Math.trunc(num(o, "decimals", 1)), 0, 6);
@@ -978,7 +1071,10 @@ T.push({
   shape: (o) => {
     const { values } = parseList(str(o, "values", ""));
     const numeric = values.length > 0 && values.every((v) => /^-?(?:(?:0|[1-9]\d{0,14})(?:\.\d+)?|\.\d+)$/.test(v));
-    return { kind: numeric ? (values.every((v) => Number.isInteger(Number(v))) ? "integer" : "number") : "string" };
+    if (!numeric) return { kind: "string", choices: values.length <= 20 ? [...new Set(values)] : undefined };
+    const all = values.map(Number);
+    const whole = all.every(Number.isInteger);
+    return { kind: !whole ? "number" : all.some((n) => Math.abs(n) > INT32) ? "bigint" : "integer", low: Math.min(...all), high: Math.max(...all) };
   },
   create: (o) => {
     const parsed = parseList(str(o, "values", ""));
@@ -1397,6 +1493,35 @@ T.push({
   },
 });
 
+/** The column of the other table that a linked value is taken from. */
+function linkedColumn(o: Options, env: CompileEnv): { index: number; column: ForeignColumn } {
+  const { index, table } = env.via(str(o, "via", ""));
+  const field = str(o, "field", "");
+  if (!field) throw new FieldConfigError("Choose the column to take the value from.");
+  return { index, column: env.foreign(table, field) };
+}
+
+T.push({
+  id: "lookup",
+  label: "Linked value",
+  group: "derived",
+  example: "the price of the linked product",
+  suggestedName: "linked_value",
+  derived: true,
+  options: [{ key: "via", label: "Take from", type: "link", default: "", help: "Follows a foreign key of this table and copies a value from the row it leads to." }],
+  shape: (o, env) => {
+    const { kind, decimals, fixed, low, high } = linkedColumn(o, env).column;
+    return { kind, decimals, fixed, low, high };
+  },
+  create: (o, env) => {
+    const { index, column } = linkedColumn(o, env);
+    return (_, __, ctx) => {
+      const row = ctx.linked(index);
+      return row < 0 ? null : column.read(row);
+    };
+  },
+});
+
 T.push({
   id: "formula",
   label: "Formula",
@@ -1457,6 +1582,6 @@ export function defaultOptions(typeId: string): Options {
   const out: Options = {};
   if (!type) return out;
   for (const option of type.options) out[option.key] = option.default;
-  if (typeId === "foreign_key") out.field = "";
+  if (typeId === "foreign_key" || typeId === "lookup") out.field = "";
   return out;
 }

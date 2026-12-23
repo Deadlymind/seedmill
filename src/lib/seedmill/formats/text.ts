@@ -36,11 +36,15 @@ export function csvWriter(columns: Column[], o: CsvOptions): TableWriter {
   const count = columns.length;
 
   const cell = (value: Value, column: Column): string => {
-    if (value === null) return nullText;
-    if (typeof value === "number") return all ? `"${formatNumber(value, column)}"` : formatNumber(value, column);
-    if (typeof value === "boolean") return all ? `"${value}"` : String(value);
-    // Text that looks like the blank marker is quoted, so it can be told apart from a blank.
-    return csvField(value, delimiter, all || strings || (nullText !== "" && value === nullText));
+    if (value === null) {
+      // A line with nothing on it is no row for most readers.
+      if (nullText === "") return count === 1 ? '""' : "";
+      return csvField(nullText, delimiter);
+    }
+    // A number can hold the delimiter too: -12.5 with a point or a hyphen between the values.
+    if (typeof value !== "string") return csvField(typeof value === "number" ? formatNumber(value, column) : String(value), delimiter, all);
+    // Text that looks like a blank is quoted, so the two can be told apart. With no marker that is the empty text.
+    return csvField(value, delimiter, all || strings || value === nullText);
   };
 
   return {
@@ -99,7 +103,8 @@ export function jsonWriter(columns: Column[], o: JsonOptions, wrap: { key?: stri
   let first = true;
 
   const build = (row: Value[]): JsonObject => {
-    const out: JsonObject = {};
+    // Without a prototype, so that a column called __proto__ is a column like any other.
+    const out = Object.create(null) as JsonObject;
     for (let i = 0; i < row.length; i++) {
       const value = row[i];
       if (value === null && o.omitNull) continue;
@@ -112,7 +117,7 @@ export function jsonWriter(columns: Column[], o: JsonOptions, wrap: { key?: stri
       for (let k = 0; k < path.length - 1; k++) {
         const next = node[path[k]];
         if (next !== null && typeof next === "object") node = next;
-        else node = node[path[k]] = {};
+        else node = node[path[k]] = Object.create(null) as JsonObject;
       }
       node[path[path.length - 1]] = value;
     }
@@ -171,35 +176,86 @@ export function sqlValue(value: Value, column: Column, dialect: SqlDialect): str
   return sqlString(value, dialect);
 }
 
-export function sqlType(column: Column, dialect: SqlDialect): string {
+/** How many digits a NUMERIC column needs: at least 18, and more when the numbers are longer. */
+function precision(column: Column, decimals: number): number {
+  const largest = Math.max(Math.abs(column.low ?? 0), Math.abs(column.high ?? 0));
+  const whole = Number.isFinite(largest) && largest >= 1 ? Math.floor(Math.log10(largest)) + 1 : 1;
+  return Math.max(18, whole + decimals);
+}
+
+/** `keyed`: the column is part of a key, and MySQL cannot index an unbounded text. */
+export function sqlType(column: Column, dialect: SqlDialect, keyed = column.primary): string {
   const pick = (postgres: string, mysql: string, sqlite: string) => (dialect === "postgres" ? postgres : dialect === "mysql" ? mysql : sqlite);
   switch (column.kind) {
     case "integer": return pick("INTEGER", "INT", "INTEGER");
     case "bigint": return pick("BIGINT", "BIGINT", "INTEGER");
-    case "number":
-      return column.decimals !== undefined
-        ? pick(`NUMERIC(18, ${column.decimals})`, `DECIMAL(18, ${column.decimals})`, "REAL")
+    case "number": {
+      const wide = column.decimals === undefined ? Infinity : precision(column, column.decimals);
+      // MySQL counts to 65 digits. Longer numbers do not fit in there exactly, so they are not declared as if they did.
+      return wide <= (dialect === "mysql" ? 65 : 1000)
+        ? pick(`NUMERIC(${wide}, ${column.decimals})`, `DECIMAL(${wide}, ${column.decimals})`, "REAL")
         : pick("DOUBLE PRECISION", "DOUBLE", "REAL");
+    }
     case "boolean": return pick("BOOLEAN", "TINYINT(1)", "INTEGER");
     case "date": return pick("DATE", "DATE", "TEXT");
     case "datetime": return pick("TIMESTAMP", "DATETIME", "TEXT");
     case "datetimetz": return pick("TIMESTAMPTZ", "VARCHAR(32)", "TEXT");
     case "time": return pick("TIME", "TIME", "TEXT");
     case "uuid": return pick("UUID", "CHAR(36)", "TEXT");
-    case "text": return "TEXT";
-    // MySQL cannot index an unbounded TEXT column, so a text primary key gets a length.
-    default: return pick("TEXT", column.primary ? "VARCHAR(191)" : "VARCHAR(255)", "TEXT");
+    case "text": return keyed ? pick("TEXT", "VARCHAR(191)", "TEXT") : "TEXT";
+    default: return pick("TEXT", keyed ? "VARCHAR(191)" : "VARCHAR(255)", "TEXT");
   }
 }
 
-export function sqlCreateTable(table: string, columns: Column[], o: SqlOptions): string {
-  const q = (name: string) => sqlIdentifier(name, o.dialect);
-  const primary = columns.findIndex((c) => c.primary);
-  const lines = columns.map((c, i) => `  ${q(c.name)} ${sqlType(c, o.dialect)}${i === primary ? " PRIMARY KEY" : c.nullable ? "" : " NOT NULL"}`);
-  return `CREATE TABLE ${q(table)} (\n${lines.join(",\n")}\n);\n`;
+export interface SqlTable {
+  name: string;
+  columns: Column[];
 }
 
-export function sqlWriter(table: string, columns: Column[], o: SqlOptions): TableWriter {
+/** The keys of a table whose other end is in the same file, and unique there. A database refuses the rest. */
+export function sqlForeignKeys(table: SqlTable, all: readonly SqlTable[]): { column: string; table: string; target: string; self: boolean }[] {
+  return table.columns.flatMap(({ name, references }) => {
+    const parent = references && all.find((other) => other.name === references.table);
+    const target = parent?.columns.find((column) => column.name === references?.column);
+    return parent && target?.primary ? [{ column: name, table: parent.name, target: target.name, self: parent === table || parent.name === table.name }] : [];
+  });
+}
+
+/**
+ * The definition of a table. `all` are the tables of the file: with them the keys between tables are declared.
+ * A key into the table itself waits until its rows are in, see sqlLaterKeys.
+ */
+export function sqlCreateTable(name: string, columns: Column[], o: SqlOptions, all: readonly SqlTable[] = []): string {
+  const q = (text: string) => sqlIdentifier(text, o.dialect);
+  const keys = o.foreignKeys ? sqlForeignKeys({ name, columns }, all) : [];
+  const primary = columns.findIndex((c) => c.primary);
+  const pointedTo = (column: Column): boolean => o.foreignKeys && all.some((table) => table.columns.some(({ references }) => references?.table === name && references.column === column.name));
+  const lines = columns.map((c, i) => {
+    const foreign = keys.some((key) => key.column === c.name);
+    // Only one column can be the primary key. Another one without doubles can still be pointed to, or allow one row each.
+    const unique = i !== primary && c.unique === true && (foreign || pointedTo(c));
+    const rule = i === primary ? " PRIMARY KEY" : (c.nullable ? "" : " NOT NULL") + (unique ? " UNIQUE" : "");
+    return `  ${q(c.name)} ${sqlType(c, o.dialect, i === primary || foreign || unique)}${rule}`;
+  });
+  for (const key of keys) {
+    if (key.self && o.dialect !== "sqlite") continue;
+    lines.push(`  FOREIGN KEY (${q(key.column)}) REFERENCES ${q(key.table)} (${q(key.target)})${key.self ? " DEFERRABLE INITIALLY DEFERRED" : ""}`);
+  }
+  return `CREATE TABLE ${q(name)} (\n${lines.join(",\n")}\n);\n`;
+}
+
+/** Keys into the same table. While the rows go in, one can point to a row that comes later. SQLite has them in the definition. */
+export function sqlLaterKeys(table: SqlTable, o: SqlOptions, all: readonly SqlTable[]): string {
+  if (!o.foreignKeys || !o.createTable || o.dialect === "sqlite") return "";
+  const q = (text: string) => sqlIdentifier(text, o.dialect);
+  return sqlForeignKeys(table, all)
+    .filter((key) => key.self)
+    .map((key) => `\nALTER TABLE ${q(table.name)} ADD FOREIGN KEY (${q(key.column)}) REFERENCES ${q(key.table)} (${q(key.target)});\n`)
+    .join("");
+}
+
+/** With `all` given, dropping the tables is up to the caller: it has to happen in another order than filling them. */
+export function sqlWriter(table: string, columns: Column[], o: SqlOptions, all?: readonly SqlTable[]): TableWriter {
   const dialect = o.dialect;
   const q = (name: string) => sqlIdentifier(name, dialect);
   const batch = Math.max(1, Math.min(10000, Math.trunc(o.batch) || 1));
@@ -210,8 +266,8 @@ export function sqlWriter(table: string, columns: Column[], o: SqlOptions): Tabl
   return {
     head() {
       let out = "";
-      if (o.dropTable) out += `DROP TABLE IF EXISTS ${q(table)};\n`;
-      if (o.createTable) out += sqlCreateTable(table, columns, o) + "\n";
+      if (o.dropTable && !all) out += `DROP TABLE IF EXISTS ${q(table)};\n`;
+      if (o.createTable) out += sqlCreateTable(table, columns, o, all ?? [{ name: table, columns }]) + "\n";
       return out;
     },
     rows(rows) {
@@ -232,11 +288,16 @@ export function sqlWriter(table: string, columns: Column[], o: SqlOptions): Tabl
       return out;
     },
     tail() {
-      if (inBatch === 0) return "";
+      const end = inBatch === 0 ? "" : ";\n";
       inBatch = 0;
-      return ";\n";
+      return end + sqlLaterKeys({ name: table, columns }, o, all ?? [{ name: table, columns }]);
     },
   };
+}
+
+/** Removes the tables, those first that point to others. */
+export function sqlDrops(tables: readonly SqlTable[], dialect: SqlDialect): string {
+  return [...tables].reverse().map((table) => `DROP TABLE IF EXISTS ${sqlIdentifier(table.name, dialect)};\n`).join("") + "\n";
 }
 
 export function sqlTransaction(dialect: SqlDialect): { begin: string; commit: string } {
@@ -249,7 +310,8 @@ export function sqlTransaction(dialect: SqlDialect): { begin: string; commit: st
 const XML_INVALID = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
 
 export function xmlEscape(text: string): string {
-  return text.replace(XML_INVALID, "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  // Written as it is, a carriage return becomes a line feed when the file is read.
+  return text.replace(XML_INVALID, "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\r", "&#13;");
 }
 
 export function xmlAttribute(text: string): string {
@@ -264,10 +326,22 @@ export function xmlName(name: string, fallback = "field"): string {
   return out;
 }
 
+/** Element names for all columns. Two names that become the same are told apart by a number. */
+export function xmlNames(names: readonly string[]): string[] {
+  const used = new Set<string>();
+  return names.map((raw, i) => {
+    const base = xmlName(raw, `field_${i + 1}`);
+    let name = base;
+    for (let k = 2; used.has(name); k++) name = `${base}_${k}`;
+    used.add(name);
+    return name;
+  });
+}
+
 export function xmlWriter(table: string, columns: Column[], o: XmlOptions): TableWriter {
   const root = xmlName(o.root || table, "rows");
   const rowName = xmlName(o.row || "row", "row");
-  const names = columns.map((c, i) => xmlName(c.name, `field_${i + 1}`));
+  const names = xmlNames(columns.map((c) => c.name));
   const nl = o.indent ? "\n" : "";
   const pad1 = o.indent ? "  " : "";
   const pad2 = o.indent ? "    " : "";

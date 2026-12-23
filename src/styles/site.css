@@ -1,0 +1,204 @@
+/* Head, foot and the frame of the pages of text. */
+.site-head {
+  display: flex;
+  align-items: center;
+  gap: 8px 30px;
+  min-height: 72px;
+  padding: 8px var(--side);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  text-decoration: none;
+}
+.brand img {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+.brand span {
+  font-family: var(--display);
+  font-size: 25px;
+  line-height: 1;
+}
+.site-pages {
+  display: flex;
+  gap: 4px;
+}
+.site-pages a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 13px;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.2;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 7px;
+  transition: text-decoration-color 120ms;
+}
+.site-pages a:hover {
+  text-decoration-color: var(--line);
+}
+.site-pages a[aria-current="page"] {
+  text-decoration-color: var(--radish);
+}
+.site-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+.site-tools .ld-lang {
+  height: 40px;
+  border-radius: var(--round);
+  font-family: var(--text);
+  font-size: 14px;
+}
+.pages-button {
+  display: none;
+}
+.dark .theme-button svg:first-child,
+html:not(.dark) .theme-button svg:last-child {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .site-head {
+    column-gap: 14px;
+  }
+  .site-pages a {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 860px) {
+  .site-head {
+    min-height: 62px;
+  }
+  .site-pages,
+  .site-tools .ld-design {
+    display: none;
+  }
+  .pages-button {
+    display: inline-grid;
+  }
+}
+@media (max-width: 420px) {
+  .site-head {
+    padding-inline: 12px 6px;
+  }
+  .site-tools {
+    gap: 0;
+  }
+  .site-tools :is(.icon-button, .k-loadout) {
+    width: 40px;
+  }
+  .brand {
+    gap: 8px;
+  }
+  .brand img {
+    width: 30px;
+    height: 30px;
+  }
+  .brand span {
+    font-size: 21px;
+  }
+}
+@media (max-width: 350px) {
+  .brand span {
+    font-size: 18px;
+  }
+  .site-tools :is(.icon-button, .k-loadout) {
+    width: 36px;
+  }
+}
+
+/* The foot is soil. */
+.site-foot {
+  --focus: var(--on-soil);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 28px 56px;
+  padding: 52px var(--side) 56px;
+  background: var(--soil);
+  color: var(--on-soil);
+}
+.site-foot p {
+  display: grid;
+  gap: 8px;
+  max-width: 34ch;
+}
+.site-foot p span {
+  color: var(--soil-quiet);
+}
+.site-foot strong {
+  font-family: var(--display);
+  font-weight: 800;
+  font-synthesis: none;
+  font-size: 26px;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.site-foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 24px;
+}
+.site-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Pages of text */
+.reading {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: clamp(32px, 5vw, 72px) var(--side) 104px;
+}
+
+/* A page that is not there: three roots in a bed, and an empty place next to them. */
+.missing {
+  display: grid;
+  align-content: center;
+  gap: 40px;
+  padding: 48px var(--side) 88px;
+}
+.missing-bed {
+  display: flex;
+  align-items: end;
+  gap: clamp(10px, 3vw, 44px);
+  max-width: 860px;
+  border-block-end: 14px solid var(--soil);
+}
+.missing-bed .plant {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+}
+.missing-bed span {
+  flex: 1;
+  align-self: end;
+  height: 12px;
+  border: 3px dashed var(--edge);
+  border-block-end: 0;
+  border-radius: 50% 50% 0 0;
+}
+.missing-words {
+  display: grid;
+  gap: 16px;
+  max-width: 46ch;
+}
+.missing h1 {
+  max-width: 14ch;
+}
+.missing .row {
+  gap: 14px;
+  margin-block-start: 10px;
+}

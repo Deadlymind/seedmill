@@ -1,0 +1,1098 @@
+/* The home page is a cut through a garden: sky, packets, a bed of rows, roots, and what comes out of it. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4.4fr);
+  align-items: end;
+  gap: 20px clamp(32px, 6vw, 100px);
+  padding: clamp(10px, 1.4vw, 22px) var(--side) 0;
+}
+.hero h1 {
+  max-width: 11.5ch;
+}
+.hero-side {
+  display: grid;
+  gap: 18px;
+  padding-block-end: 4px;
+}
+.hero-side > p:first-child {
+  max-width: 46ch;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.hero-side .row {
+  gap: 12px 18px;
+}
+
+/* The rack */
+.rack {
+  margin-block-start: clamp(14px, 1.9vw, 28px);
+}
+.rack-index {
+  display: flex;
+  align-items: center;
+  gap: 4px 26px;
+  padding-inline: var(--side);
+}
+.rack-index p {
+  flex: none;
+  font-family: var(--display);
+  font-weight: 800;
+  font-synthesis: none;
+  font-size: 19px;
+  line-height: 1.15;
+}
+.rack-shelves {
+  display: flex;
+  gap: 2px 18px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rack-shelves button {
+  flex: none;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.rack-shelves button:hover {
+  text-decoration-color: var(--radish);
+}
+.rack-shelves button:focus-visible {
+  outline-offset: -3px;
+}
+.rack-push {
+  display: flex;
+  margin-inline-start: auto;
+}
+[dir="rtl"] .rack-push svg {
+  scale: -1 1;
+}
+.rack-packets {
+  display: flex;
+  gap: 14px;
+  height: 216px;
+  padding: 8px var(--side) 0;
+  overflow: auto hidden;
+  scroll-padding-inline: var(--side);
+  scrollbar-width: none;
+}
+.rack-packets > li {
+  flex: none;
+}
+.packet {
+  position: relative;
+  display: block;
+  width: 140px;
+  height: 226px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+  translate: 0 4px;
+  transition: translate 180ms cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+.packet:hover {
+  translate: 0 0;
+}
+/* Sown: the packet is stuck into the soil at the head of its row. */
+.packet[aria-pressed="true"] {
+  translate: 0 18px;
+}
+.packet:focus-visible {
+  outline-offset: -2px;
+}
+.packet[data-carried] {
+  opacity: 0.35;
+}
+.packet .packet-picture {
+  height: 128px;
+}
+.packet .packet-picture .plant {
+  max-width: 100px;
+}
+.packet-words {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 11px 0;
+}
+.packet-mark {
+  position: absolute;
+  inset-block-start: 11px;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  background: var(--leaf);
+  color: var(--on-leaf);
+}
+.packet[aria-pressed="true"] .packet-face {
+  background: var(--leaf);
+  color: var(--on-leaf);
+}
+.packet[aria-pressed="true"] .packet-sample {
+  color: inherit;
+}
+.rack-rest {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  width: 250px;
+  padding: 0 10px 20px;
+  font-size: 16px;
+}
+.rack-rest a {
+  font-weight: 600;
+}
+.packet.carried {
+  position: fixed;
+  z-index: 60;
+  width: 132px;
+  height: 196px;
+  translate: -50% -34%;
+  rotate: -5deg;
+  pointer-events: none;
+  transition: rotate 140ms;
+}
+[dir="rtl"] .packet.carried {
+  right: auto;
+}
+.packet.carried[data-over] {
+  rotate: 3deg;
+}
+
+/* The bed. It starts with a lumpy edge that covers the feet of the packets. */
+.bed {
+  --focus: var(--p-yellow);
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr) 282px;
+  align-items: start;
+  gap: 24px clamp(22px, 2.8vw, 42px);
+  padding: 22px var(--side) 52px;
+  background: var(--soil);
+  color: var(--on-soil);
+}
+.bed::before,
+.roots::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% - 1px);
+  height: 11px;
+  background: var(--soil);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='264' height='11'%3E%3Cpath d='M0 11V6c12-5 26-5 40-1s22 3 36-1 22-4 35 0 20 5 34 2 22-6 37-3 20 5 34 3 30-6 48-0V11z'/%3E%3C/svg%3E") repeat-x;
+  pointer-events: none;
+}
+.bed-rows {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--furrow) transparent;
+}
+.bed-rows table {
+  table-layout: fixed;
+  min-width: 100%;
+}
+.bed-number {
+  width: 66px;
+}
+.bed-rows thead th {
+  height: 52px;
+  padding: 0 10px 0 0;
+  vertical-align: top;
+}
+[dir="rtl"] .bed-rows thead th {
+  padding: 0 0 0 10px;
+}
+/* The name of a column on a label with a post in the soil. */
+.stake {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  height: 34px;
+  padding-inline: 10px 2px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1;
+}
+.stake::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block-start: 100%;
+  inset-inline-start: 14px;
+  width: 7px;
+  height: 12px;
+  background: var(--p-brown);
+}
+.bed-rows thead {
+  position: relative;
+  z-index: 0;
+}
+.stake > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+.stake button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-inline-start: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--muted);
+}
+.stake button:hover {
+  background: var(--sky-2);
+  color: var(--ink);
+}
+.stake button:focus-visible {
+  outline-color: var(--ink);
+  outline-offset: -3px;
+}
+.bed-rows th[data-gap] {
+  box-shadow: inset 4px 0 0 var(--p-yellow);
+}
+.bed-rows th[data-gap="after"],
+[dir="rtl"] .bed-rows th[data-gap="before"] {
+  box-shadow: inset -4px 0 0 var(--p-yellow);
+}
+[dir="rtl"] .bed-rows th[data-gap="after"] {
+  box-shadow: inset 4px 0 0 var(--p-yellow);
+}
+.bed-rows tbody :is(th, td) {
+  height: 34px;
+  padding: 0 10px 0 0;
+  border-block-end: 1px solid var(--furrow);
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[dir="rtl"] .bed-rows tbody :is(th, td) {
+  padding: 0 0 0 10px;
+}
+.bed-rows tbody tr:first-child :is(th, td) {
+  border-block-start: 1px solid var(--furrow);
+}
+.bed-rows tbody th {
+  color: var(--soil-quiet);
+  font-size: 14px;
+}
+.bed-rows td[data-number] {
+  padding-inline-end: 34px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.bed-rows td i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 8px;
+  border: 1px solid var(--soil-edge);
+  vertical-align: -2px;
+}
+.bed-rows td[data-fresh] {
+  animation: sprout 240ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.stake[data-fresh] {
+  animation: push 240ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes sprout {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+@keyframes push {
+  from {
+    translate: 0 -18px;
+  }
+}
+.bed-empty {
+  display: grid;
+  place-items: center;
+  min-height: 322px;
+  border: 2px dashed var(--furrow);
+  text-align: center;
+}
+.bed-empty p {
+  max-width: 24ch;
+  font-family: var(--display);
+  font-size: 23px;
+  line-height: 1.2;
+}
+.bed-empty[data-gap] {
+  border-color: var(--p-yellow);
+}
+.bed-foot {
+  display: none;
+}
+
+/* The seed on a plant label that stands at the head of the bed. */
+.seed-label {
+  --focus: var(--ink);
+  display: grid;
+  gap: 10px;
+  padding-block-end: 54px;
+  background: var(--paper);
+  color: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 40px), calc(50% + 12px) 100%, calc(50% - 12px) 100%, 0 calc(100% - 40px));
+}
+.seed-flower {
+  position: relative;
+  padding: 8px 12px 0;
+  background: var(--water);
+}
+.seed-flower .plant {
+  width: 118px;
+  height: 118px;
+  margin-inline: auto;
+  transform-origin: 50% 100%;
+  animation: rise 320ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes rise {
+  from {
+    transform: scale(0.6);
+  }
+}
+.seed-flower span {
+  position: absolute;
+  inset-block-start: 9px;
+  inset-inline-start: 10px;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.2;
+  writing-mode: vertical-rl;
+}
+.seed-words {
+  display: grid;
+  gap: 8px;
+  padding-inline: 14px;
+}
+.seed-words .field {
+  font-weight: 700;
+  font-size: 17px;
+}
+.seed-words p {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/* The mill wheel */
+.mill {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.mill p {
+  max-width: 28ch;
+  color: var(--soil-quiet);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.wheel {
+  position: relative;
+  width: min(272px, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wheel:active {
+  cursor: grabbing;
+}
+.wheel svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.wheel-paddles path {
+  fill: var(--carrot-2);
+}
+.wheel-spokes path {
+  stroke: var(--carrot-2);
+  stroke-width: 10;
+}
+.wheel-rim {
+  fill: none;
+  stroke: var(--carrot);
+  stroke-width: 24;
+}
+/* A mark for every hundred rows. */
+.wheel-line {
+  fill: none;
+  stroke: var(--carrot-2);
+  stroke-width: 12;
+  stroke-dasharray: 3 69.885;
+  stroke-dashoffset: 1.5;
+}
+.wheel-knob {
+  fill: #ffffff;
+}
+.wheel-pin {
+  fill: var(--carrot-2);
+}
+.wheel-hub {
+  position: absolute;
+  inset: 20%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.wheel-count {
+  font-size: 35px;
+  line-height: 1.05;
+}
+.wheel-size {
+  margin-block-start: 5px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.bed .btn:not(.main) {
+  border-color: var(--soil-edge);
+  background: transparent;
+  color: var(--on-soil);
+}
+.bed .btn:not(.main):hover:not(:disabled) {
+  background: var(--soil-2);
+}
+.bed .btn:not(.main):disabled {
+  color: var(--soil-quiet);
+}
+.bed .seed-label .btn:not(.main) {
+  border-color: var(--edge);
+  color: var(--ink);
+}
+.bed .seed-label .btn:not(.main):hover {
+  background: var(--sky-2);
+}
+
+/* Below the bed */
+.roots {
+  --focus: #ffffff;
+  --leaves: 162px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7.4fr);
+  align-items: center;
+  gap: 56px clamp(36px, 6vw, 96px);
+  padding: clamp(72px, 8vw, 116px) var(--side) clamp(64px, 7vw, 104px);
+  background: var(--beet);
+  color: var(--on-beet);
+}
+.roots::before {
+  top: -1px;
+  bottom: auto;
+  scale: 1 -1;
+}
+.roots-words {
+  display: grid;
+  gap: 18px;
+  max-width: 52ch;
+}
+.roots-words p {
+  font-size: 18px;
+}
+.roots-choose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  margin-block-start: 6px;
+}
+.roots-choose .stack:last-child {
+  flex: 0 1 270px;
+}
+.roots-choose .field {
+  border-color: transparent;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+}
+.stepper .field {
+  width: 96px;
+}
+.roots-plant {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 800px;
+}
+.roots-half ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: var(--leaves);
+}
+.roots-half li {
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 2px;
+  padding: 0 4px 10px;
+  text-align: center;
+}
+.roots-half .plant {
+  width: 76px;
+  height: 76px;
+  margin-block-end: 6px;
+}
+.roots-kind {
+  color: var(--beet-quiet);
+  font-size: 14px;
+  line-height: 1.2;
+}
+.roots-value {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+}
+.roots-bulb {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: fit-content;
+  max-width: 94%;
+  height: 62px;
+  margin: 92px auto 100px;
+  padding: 4px 28px 6px;
+  border-radius: 31px;
+  background: var(--p-pink);
+  color: #3a1029;
+  text-align: center;
+}
+.roots-bulb span {
+  font-size: 14px;
+  line-height: 1.2;
+}
+.roots-bulb strong {
+  font-family: var(--display);
+  font-weight: 800;
+  font-synthesis: none;
+  font-size: 19px;
+  line-height: 1.15;
+}
+.roots-lines {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--leaves);
+  z-index: -1;
+  width: 100%;
+  height: 254px;
+}
+.roots-plant {
+  isolation: isolate;
+}
+.roots-lines path {
+  fill: none;
+  stroke: var(--p-pink);
+  stroke-width: 4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.roots-seed {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  justify-self: center;
+  max-width: 100%;
+  padding: 14px 34px 16px;
+  border-radius: 50% / 46%;
+  background: var(--p-cream);
+  color: #3a1029;
+  text-align: center;
+}
+.roots-seed .display {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 27px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roots-seed span:last-child {
+  font-size: 16px;
+}
+
+/* Out of the soil and into files */
+.harvest {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: start;
+  gap: 36px clamp(28px, 4.4vw, 72px);
+  padding: clamp(64px, 8vw, 116px) var(--side);
+  background: var(--paper);
+}
+.harvest-head,
+.paste-head,
+.gardens-head {
+  display: grid;
+  gap: 14px;
+}
+.harvest-head {
+  grid-column: 1 / -1;
+}
+.harvest-head h2,
+.gardens-head h2 {
+  max-width: 16ch;
+}
+.harvest-head p,
+.paste-head p,
+.gardens-head p {
+  max-width: 58ch;
+  font-size: 18px;
+}
+.harvest-list {
+  border-block-end: 1px solid var(--line);
+}
+.harvest-list label {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 16px;
+  padding: 9px 14px 11px;
+  border-block-start: 1px solid var(--line);
+  cursor: pointer;
+}
+.harvest-list label:hover {
+  background: var(--sky);
+}
+.harvest-list label:has(:checked) {
+  background: var(--leaf);
+  color: var(--on-leaf);
+}
+.harvest-list label:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  z-index: 1;
+}
+.harvest-name {
+  font-family: var(--display);
+  font-weight: 800;
+  font-synthesis: none;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.harvest-size {
+  align-self: center;
+  font-weight: 600;
+  font-size: 16px;
+}
+.harvest-list[data-stale] .harvest-size {
+  opacity: 0.55;
+}
+.harvest-about {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.harvest-list label:has(:checked) .harvest-about {
+  color: inherit;
+}
+.harvest-file {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.harvest-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 20px;
+  font-weight: 700;
+}
+.harvest-title span:last-child {
+  color: var(--muted);
+  font-weight: 400;
+}
+.harvest-file pre,
+.harvest-none {
+  height: 432px;
+  margin: 0;
+  padding: 18px 20px;
+  background: var(--sky);
+  color: var(--ink);
+}
+.harvest-file pre {
+  overflow: auto;
+  font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  tab-size: 4;
+  text-align: left;
+}
+.harvest-none {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  text-wrap: balance;
+}
+.harvest-state {
+  min-height: 1.5em;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.paste {
+  display: grid;
+  gap: 34px;
+  padding: clamp(64px, 8vw, 116px) var(--side);
+}
+
+/* Gardens from above */
+.gardens {
+  padding: clamp(64px, 8vw, 116px) var(--side);
+  background: var(--paper);
+}
+.garden {
+  display: grid;
+  grid-template-columns: minmax(220px, 3fr) minmax(0, 9fr);
+  gap: 20px clamp(24px, 4vw, 64px);
+  padding-block: 32px;
+  border-block-end: 1px solid var(--line);
+}
+.gardens-head + .garden {
+  margin-block-start: 20px;
+}
+.garden > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 10px;
+}
+.garden h3,
+.single-beds h3 {
+  font-size: 30px;
+}
+.garden .btn {
+  margin-block-start: 8px;
+}
+.plan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.plan li {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 200px;
+  gap: 5px;
+  min-width: 0;
+  max-width: 380px;
+}
+.plan p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.plan .numbers {
+  color: var(--muted);
+  font-weight: 400;
+}
+.plot {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  align-content: start;
+  gap: 8px 4px;
+  padding: 12px 10px 14px;
+  /* Furrows, one under each row of plants. */
+  background:
+    repeating-linear-gradient(transparent 0 51px, var(--furrow) 51px 52px) 0 8px,
+    var(--soil);
+}
+.plot .plant {
+  width: 44px;
+  height: 44px;
+  margin-inline: auto;
+}
+.single-beds {
+  display: grid;
+  grid-template-columns: minmax(220px, 3fr) minmax(0, 9fr);
+  gap: 16px clamp(24px, 4vw, 64px);
+  padding-block-start: 32px;
+}
+.single-beds ul {
+  columns: 2;
+  column-gap: 48px;
+}
+.single-beds li {
+  display: grid;
+  gap: 2px;
+  padding-block: 0 18px;
+  break-inside: avoid;
+}
+.single-beds a {
+  width: fit-content;
+  padding-block: 3px;
+  font-weight: 700;
+  font-size: 18px;
+}
+.single-beds span {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+@media (max-width: 1180px) {
+  .bed {
+    grid-template-columns: 208px minmax(0, 1fr);
+  }
+  .bed-rows {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .mill {
+    justify-self: center;
+    grid-template-columns: auto minmax(0, 24ch);
+    align-items: center;
+    gap: 14px 30px;
+    text-align: start;
+  }
+  .mill .wheel {
+    grid-row: 1 / 3;
+    width: 264px;
+  }
+  .mill .btn {
+    align-self: end;
+    justify-self: start;
+  }
+  .mill p {
+    align-self: start;
+  }
+  .roots {
+    grid-template-columns: 1fr;
+  }
+  .roots-plant {
+    justify-self: center;
+    width: 100%;
+  }
+}
+@media (max-width: 860px) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
+  .hero h1 {
+    max-width: none;
+  }
+  .rack-index {
+    flex-wrap: wrap;
+  }
+  .rack-shelves {
+    order: 3;
+    width: calc(100% + var(--side));
+    padding-inline-end: var(--side);
+  }
+  .harvest {
+    grid-template-columns: 1fr;
+  }
+  /* Nine formats side by side, to be moved with a finger, so that the file stays in sight. */
+  .harvest-list {
+    display: flex;
+    margin-inline: calc(var(--side) * -1);
+    padding-inline: var(--side);
+    overflow-x: auto;
+    border: 0;
+    scrollbar-width: none;
+  }
+  .harvest-list label {
+    flex: none;
+    border: 1px solid var(--line);
+    border-inline-end-width: 0;
+  }
+  .harvest-list label:last-child {
+    border-inline-end-width: 1px;
+  }
+  .harvest-list .harvest-about {
+    display: none;
+  }
+  .garden,
+  .single-beds {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .hero-side > p:first-child {
+    font-size: 17px;
+  }
+  .rack-packets {
+    height: 200px;
+    gap: 11px;
+  }
+  .packet {
+    width: 126px;
+  }
+  .packet .packet-picture {
+    height: 112px;
+  }
+  .packet .packet-picture .plant {
+    max-width: 84px;
+  }
+  .bed {
+    grid-template-columns: 1fr;
+    gap: 34px;
+    padding-block-end: 40px;
+  }
+  .bed-rows {
+    margin-inline: calc(var(--side) * -1);
+    padding-inline: var(--side);
+  }
+  .bed-number {
+    width: 54px;
+  }
+  /* Six rows are enough to see them run. */
+  .bed-rows tbody tr:nth-child(n + 7) {
+    display: none;
+  }
+  .mill {
+    grid-row: 2;
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+  .mill .btn,
+  .mill p {
+    align-self: auto;
+    justify-self: center;
+  }
+  .seed-label {
+    grid-template-columns: 128px minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+    clip-path: none;
+  }
+  .seed-flower {
+    display: grid;
+    align-content: center;
+    padding: 10px 6px 10px 22px;
+  }
+  .seed-flower .plant {
+    width: 100%;
+    height: auto;
+  }
+  .seed-words {
+    padding: 14px;
+  }
+  .bed-foot {
+    display: grid;
+  }
+  .roots-words p {
+    font-size: 17px;
+  }
+  /* The root runs down the side. */
+  .roots-plant {
+    grid-template-columns: 1fr;
+  }
+  .roots-lines {
+    display: none;
+  }
+  .roots-half {
+    padding-inline-start: 22px;
+    border-inline-start: 4px solid var(--p-pink);
+  }
+  .roots-half ul {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .roots-half li {
+    grid-template-columns: 52px minmax(0, 1fr);
+    justify-items: start;
+    gap: 0 14px;
+    padding: 6px 0;
+    text-align: start;
+  }
+  .roots-half .plant {
+    grid-row: 1 / 3;
+    width: 52px;
+    height: 52px;
+    margin: 0;
+  }
+  .roots-kind {
+    align-self: end;
+  }
+  .roots-value {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+  }
+  .roots-bulb {
+    margin: 10px 0 30px -24px;
+    max-width: 100%;
+  }
+  .roots-seed {
+    justify-self: start;
+    margin-inline-start: -14px;
+  }
+  .harvest-file pre,
+  .harvest-none {
+    height: 330px;
+    padding: 14px;
+    font-size: 13px;
+  }
+  .plan li {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .single-beds ul {
+    columns: 1;
+  }
+}
+@media (max-width: 860px) and (min-width: 641px) {
+  .bed {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+  .mill {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+  .mill .wheel {
+    grid-row: auto;
+  }
+  .mill .btn {
+    justify-self: center;
+  }
+}
+@media (forced-colors: active) {
+  .harvest-list label:has(:checked),
+  .packet-mark {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
