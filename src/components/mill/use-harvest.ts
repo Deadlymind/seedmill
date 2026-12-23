@@ -104,7 +104,7 @@ export function useHarvest(schema: SchemaSpec, grown: CompiledSchema, index: num
     void (async () => {
       const { renderText } = loaded ?? (await import("@/lib/seedmill/formats"));
       await copy(renderText([...crop.tables], crop.options), plural(rows, "Copied {number} row as {format}", "Copied {number} rows as {format}", { number: formatCount(rows), format: format.label }));
-    })();
+    })().catch(() => toast.error(t("The file could not be made.")));
   }, [noCopy, problems, crop, rows, format.label]);
 
   const large = size !== null && size.size.bytes > SEND_BYTES;
@@ -118,7 +118,7 @@ export function useHarvest(schema: SchemaSpec, grown: CompiledSchema, index: num
     problems,
     state: shown,
     noCopy,
-    noSend: problems ? t("Something in the schema needs a look first.") : large ? t("Files over {size} are too large to hand over. Download it and open it there.", { size: formatBytes(SEND_BYTES) }) : null,
+    noSend: problems ? t("Something in the schema needs a look first.") : large ? t("This file is over {size}, which is too large to hand over. Download it and open it there.", { size: formatBytes(SEND_BYTES) }) : null,
     download,
     copyAll,
     make: async () => [await harvest(job, name)],

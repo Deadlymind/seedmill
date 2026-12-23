@@ -59,6 +59,7 @@ describe("how rows are shared out between parents", () => {
     expect(keys).not.toEqual(cells(shop("one", 40), 1, 0));
     const [table] = compileSchema(shop("one", 41)).tables;
     expect(table.errors[0].message).toBe('One each is not possible: "customers" has only 40 rows.');
+    expect(compileSchema(shop("one", 2, 1)).tables[0].errors[0].message).toBe('One each is not possible: "customers" has only one row.');
   });
 });
 

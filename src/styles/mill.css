@@ -199,8 +199,12 @@
 .table-settings .inline:first-child .field {
   width: 168px;
 }
+/* Room for ten million with its groups of digits. */
 .table-settings .rows {
   width: 112px;
+}
+.table-settings .rows .field {
+  padding-inline: 9px;
 }
 .presets {
   display: flex;
@@ -1803,9 +1807,6 @@
   }
   .table-settings .inline:first-child .field {
     width: 142px;
-  }
-  .table-settings .rows {
-    width: 98px;
   }
   .presets button {
     min-width: 36px;

@@ -254,7 +254,7 @@ function bySample(all: readonly Value[], fact: Fact, named: Omit<Guess, "why"> |
   }
   const few = counts.size <= 12 && texts.length >= Math.max(4, counts.size * 2) && texts.every((text) => text.length <= 60 && !text.includes("\n"));
   const personal = named && ["first_name", "last_name", "full_name", "email", "city", "phone"].includes(named.type) && counts.size > 5;
-  if (few && !personal) return { type: "custom_list", options: { values: listOf(counts) }, why: said("Only {count} different values.", { count: counts.size }) };
+  if (few && !personal) return { type: "custom_list", options: { values: listOf(counts) }, why: counts.size === 1 ? said("The same value in every row.") : said("Only {count} different values.", { count: counts.size }) };
   // Two or three words with capitals are people, when the name of the column leaves it open.
   const people = texts.filter((text) => /^\p{Lu}[\p{L}'’-]+(\s\p{Lu}\.?)?\s\p{Lu}[\p{L}'’-]+$/u.test(text));
   const personLike = texts.length > 2 && people.length >= texts.length * 0.7;
@@ -265,7 +265,7 @@ function bySample(all: readonly Value[], fact: Fact, named: Omit<Guess, "why"> |
   if (pattern) return { type: "regex", options: { pattern }, why: looksLike(example) };
   if (personLike) return { type: "full_name", why: looksLike(people[0]) };
   const words = texts.reduce((sum, text) => sum + text.split(/\s+/).length, 0) / texts.length;
-  if (texts.some((text) => text.includes("\n")) || words > 40) return { type: "lorem_paragraph", options: { min: 1, max: 3 }, why: said("Long texts, about {count} words each.", { count: Math.round(words) }) };
+  if (texts.some((text) => text.includes("\n")) || words > 40) return { type: "lorem_paragraph", options: { min: 1, max: 3 }, why: words > 40 ? said("Long texts, about {count} words each.", { count: Math.round(words) }) : said("Some of the texts have line breaks.") };
   if (words > 8) return { type: "lorem_sentence", options: { min: 1, max: Math.max(1, Math.round(words / 10)) }, why: said("Texts of about {count} words.", { count: Math.round(words) }) };
   return { type: "lorem_words", options: { min: 1, max: Math.max(1, Math.round(words * 1.5)) }, why: said("Short texts, all different.") };
 }

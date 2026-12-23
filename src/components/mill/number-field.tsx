@@ -1,5 +1,5 @@
 "use client";
-import { type KeyboardEvent, useId, useState } from "react";
+import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { locale, t } from "@/i18n";
 import { formatCount } from "@/lib/format";
 import { decimalSign, readNumber } from "@/lib/numbers";
@@ -37,6 +37,7 @@ export function NumberField({ id, value, onValue, empty = false, whole = false, 
   const [text, setText] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [here, setHere] = useState(false);
+  const begun = useRef(false);
 
   const read = (typed: string): number | null => {
     const number = readNumber(typed, locale(), whole);
@@ -97,22 +98,28 @@ export function NumberField({ id, value, onValue, empty = false, whole = false, 
         placeholder={placeholder}
         value={text ?? (grouped && !here && value !== null ? numeral(value) : print(value))}
         onChange={(event) => {
-          const typed = event.currentTarget.value;
-          setText(typed);
+          const now = event.currentTarget.value;
+          begun.current = true;
+          setText(now);
           setNote("");
-          if (typed.trim() === "") {
+          if (now.trim() === "") {
             if (empty && value !== null) onValue(null);
             return;
           }
-          const number = read(typed);
+          const number = read(now);
           if (number !== null && fits(number) && number !== value) onValue(number);
         }}
         onKeyDown={step}
         onFocus={(event) => {
           setHere(true);
-          // The digits move when their groups go. All of them are chosen then, ready to be typed over.
+          if (!grouped) return;
+          // All digits are chosen, ready to be typed over. Their groups go first, because a field that gets another text lets go of the choice.
           const field = event.currentTarget;
-          if (grouped) requestAnimationFrame(() => field.select());
+          if (text === null) field.value = print(value);
+          field.select();
+          // A click sets the cursor after this. Whoever has typed by then keeps what is there.
+          begun.current = false;
+          requestAnimationFrame(() => begun.current || field.select());
         }}
         onBlur={() => {
           if (text !== null) settle(text);

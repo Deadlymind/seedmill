@@ -230,6 +230,14 @@ describe("samples", () => {
     expect(optionsOf(result, "ok").probability).toBe(75);
   });
 
+  it("gives a reason that is true for this very column", () => {
+    const rows = Array.from({ length: 6 }, (_, i) => ({ shelf: "B", spot: `Hall ${i}\nRow ${i * 3}`, size: i % 2 ? "S" : "L" }));
+    const result = readSchema(JSON.stringify(rows));
+    expect(column(result, "shelf").why).toEqual({ text: "The same value in every row.", values: undefined });
+    expect(column(result, "spot").why?.text).toBe("Some of the texts have line breaks.");
+    expect(column(result, "size").why).toEqual({ text: "Only {count} different values.", values: { count: 2 } });
+  });
+
   it("opens a schema of this app as it is", () => {
     const result = readSchema('{"version":1,"seed":"mine","tables":[{"name":"x","rows":7,"fields":[{"name":"a","type":"email"}]}]}');
     expect(result.kind).toBe("seedmill");

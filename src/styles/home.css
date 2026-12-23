@@ -561,6 +561,7 @@
 /* Below the bed */
 .roots {
   --focus: #ffffff;
+  --radish-ink: #ffc9d4;
   --leaves: 162px;
   position: relative;
   display: grid;
@@ -587,6 +588,7 @@
 .roots-choose {
   display: flex;
   flex-wrap: wrap;
+  align-items: start;
   gap: 14px 20px;
   margin-block-start: 6px;
 }
@@ -598,18 +600,20 @@
 }
 .stepper {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
 }
+/* The note about a number stands below the field and its two keys, and is no wider than they are. */
 .stepper .number {
-  position: relative;
+  display: contents;
+}
+.stepper .number .field {
   width: 96px;
 }
-.stepper .number-note:not(:empty) {
-  position: absolute;
-  z-index: 1;
-  inset-block-start: 100%;
-  inset-inline-start: 0;
-  width: 240px;
+.stepper .number-note {
+  order: 1;
+  width: 0;
+  min-width: 100%;
 }
 .roots-plant {
   position: relative;

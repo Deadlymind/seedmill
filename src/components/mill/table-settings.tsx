@@ -47,7 +47,7 @@ export function TableSettings({ schema, table, errors, set, onDuplicate, onDelet
         <label className="label" htmlFor={`${id}-rows`}>
           Rows
         </label>
-        <NumberField id={`${id}-rows`} className="rows" whole min={0} max={MAX_ROWS} value={table.rows} onValue={(rows) => setRows(rows ?? 0, `${table.id} rows`)} />
+        <NumberField id={`${id}-rows`} className="rows" grouped whole min={0} max={MAX_ROWS} value={table.rows} onValue={(rows) => setRows(rows ?? 0, `${table.id} rows`)} />
         <span className="presets" role="group" aria-label="Row count presets">
           {PRESETS.map((rows) => (
             <button key={rows} type="button" className="numbers" aria-pressed={table.rows === rows} title={rowCount(rows)} translate="no" onClick={() => setRows(rows)}>

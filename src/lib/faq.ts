@@ -14,7 +14,7 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
       },
       {
         q: "What does the seed do?",
-        a: "The seed is the starting point for all randomness. The same schema with the same seed always produces exactly the same rows, on any computer and in any browser, so test data can be recreated instead of stored. Change the seed, or press the dice button, to get a different set. Each column draws its values from the seed, the column name and the row number, so adding, removing or reordering other columns does not change it."
+        a: "The seed is the starting point for all randomness. The same schema with the same seed always produces exactly the same rows, on any computer and in any browser, so test data can be recreated instead of stored. Change the seed, or press the dice button, to get a different set. Each column draws its values from the seed, the place of its table, its own name and the number of the row. So other columns can come and go without changing it."
       },
       {
         q: "Will two fields in a row match each other?",
@@ -51,7 +51,7 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
       },
       {
         q: "What are weeds?",
-        a: "Errors that are planted on purpose, so that you can test how your code copes with dirty data: missing values, repeated rows, spelling mistakes, numbers and dates outside their range, and values in the wrong format. You choose how much of each, in percent. The same seed always plants the same weeds, and you can download a list of every one with its row, its column and the value that stood there before."
+        a: "Errors that are planted on purpose, so that you can test how your code copes with dirty data: missing values, repeated rows, spelling mistakes, numbers and dates outside their range, and foreign keys that lead to no row. You choose how much of each, in percent. The same seed always plants the same weeds, and you can download a list of every one with its row, its column and the value that stood there before."
       },
       {
         q: "How do I save or share a schema?",

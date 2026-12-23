@@ -151,6 +151,12 @@ test.describe("home page", () => {
     // With the keys the wheel goes on in full hundreds.
     await wheel.press("ArrowUp");
     await expect(wheel).toHaveAttribute("aria-valuenow", "100");
+    // Whoever types at once after getting there replaces the number, and nothing is lost of what they type.
+    await rows.focus();
+    await page.keyboard.type("1730");
+    await expect(rows).toHaveValue("1730");
+    await page.keyboard.press("Enter");
+    await expect(wheel).toHaveAttribute("aria-valuenow", "1730");
   });
 
   test("a seed that somebody typed is one step away after the dice", async ({ page }) => {

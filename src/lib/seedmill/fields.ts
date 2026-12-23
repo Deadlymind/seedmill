@@ -375,7 +375,7 @@ function linkOf(o: Options, env: CompileEnv): Link {
     case "grouped":
       return { column, pick: (_, row) => sharedOut(row, env.rows, rows, env.salt) };
     case "one":
-      if (env.rows > rows) throw new FieldConfigError(`One each is not possible: "${table}" has only ${rows.toLocaleString("en-US")} rows.`);
+      if (env.rows > rows) throw new FieldConfigError(`One each is not possible: "${table}" has only ${rows === 1 ? "one row" : `${rows.toLocaleString("en-US")} rows`}.`);
       return { column, pick: (_, row) => shuffled(row, rows, env.salt) };
     default:
       return { column, pick: (rng) => rng.int(0, rows - 1) };

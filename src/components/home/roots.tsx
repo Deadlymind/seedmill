@@ -49,14 +49,14 @@ export function Roots({ seed, locale, rows, onLocale }: Props) {
       <div className="roots-words">
         <h2 id={`${id}-title`}>Every row has roots</h2>
         <p>Full name, username and email on a row belong to one made-up person. City, region and postal code belong to one made-up place. So a row always agrees with itself.</p>
-        <p>The seed and the number of the row decide who that is, and nothing else does. Row 3 is the same today, next year and on a colleague’s computer.</p>
+        <p>The seed and the number of the row decide who that is, not the day and not the computer. Row 3 is the same next year and on a colleague’s machine.</p>
         <div className="roots-choose">
           <div className="stack">
             <label className="label" htmlFor={`${id}-row`}>
               Row
             </label>
             <span className="stepper">
-              <NumberField id={`${id}-row`} whole min={1} max={rows} value={row} onValue={(next) => next !== null && setPicked(next)} />
+              <NumberField id={`${id}-row`} grouped whole min={1} max={rows} value={row} onValue={(next) => next !== null && setPicked(next)} />
               <button type="button" className="icon-button" aria-label="Previous row" title="Previous row" disabled={row <= 1} onClick={() => setPicked(row - 1)}>
                 <ChevronUp size={22} aria-hidden="true" />
               </button>

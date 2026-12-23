@@ -1,6 +1,7 @@
 "use client";
 import { CornerDownRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Breaks } from "@/components/breaks";
 import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { formatCount, isolate } from "@/lib/format";
@@ -89,7 +90,7 @@ export function CellStrip({ spec, tables, index, cell, onCell, onFollow }: Props
               <em>{t("blank")}</em>
             ) : text.trim() ? (
               <span data-user-content="" dir="auto">
-                {text}
+                <Breaks text={text} />
               </span>
             ) : (
               <em>{t("(empty)")}</em>

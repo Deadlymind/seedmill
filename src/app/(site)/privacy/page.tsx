@@ -92,7 +92,7 @@ export default function PrivacyPage() {
           </div>
         </section>
       ))}
-      <p className="quiet">Last updated: December 23, 2026</p>
+      <p className="quiet">Last updated: 23 December 2026</p>
     </div>
   );
 }

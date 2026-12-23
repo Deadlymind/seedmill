@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Breaks } from "@/components/breaks";
 import { Plant } from "./plant";
 import { PLANTS } from "./shapes";
 
@@ -22,7 +23,7 @@ export function PacketFace({ type, name, sample, children }: Props) {
         <span className="packet-name">{name}</span>
         {sample === undefined ? null : (
           <span className="packet-sample" data-user-content="">
-            {sample}
+            <Breaks text={sample} />
           </span>
         )}
       </span>

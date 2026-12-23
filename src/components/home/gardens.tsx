@@ -2,6 +2,9 @@ import Link from "next/link";
 import { Plots } from "@/components/plants/plots";
 import { BEDS, GARDENS } from "@/lib/seedmill/templates";
 
+/** Whole sentences, because not every language puts the name of the garden where English does. */
+const OPEN: Record<string, string> = { shop: "Open the shop", school: "Open the school", clinic: "Open the clinic", stations: "Open the weather stations" };
+
 /** Schemas to start from. */
 export function Gardens() {
   return (
@@ -16,7 +19,7 @@ export function Gardens() {
             <h3>{garden.name}</h3>
             <p>{garden.description}</p>
             <Link className="btn" href={`/generator/?template=${garden.id}`}>
-              {`Open ${garden.name}`}
+              {OPEN[garden.id]}
             </Link>
           </div>
           <Plots garden={garden} />

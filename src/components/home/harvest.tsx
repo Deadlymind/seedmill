@@ -28,8 +28,8 @@ const LINES = 14;
 const ABOUT: Record<FormatId, string> = {
   csv: "Opens everywhere, also in Excel and Google Sheets",
   tsv: "For pasting into a sheet",
-  json: "An array of objects, or one object a line",
-  sql: "CREATE TABLE and INSERT for PostgreSQL, MySQL and SQLite",
+  json: "An array with an object for each row",
+  sql: "CREATE TABLE and INSERT for PostgreSQL. The generator also writes MySQL and SQLite.",
   xlsx: "Real numbers and dates, a sheet for each table",
   xml: "One element for each row",
   typescript: "An interface and a typed array",
@@ -106,7 +106,8 @@ export function Harvest({ schema, first, touched }: { schema: SchemaSpec; first:
     const message = plural(rows, "Copied {number} row as {format}", "Copied {number} rows as {format}", { number: formatCount(rows), format: formatOf(format).label });
     void harvest(job, name)
       .then((file) => file.text())
-      .then((written) => copy(written, message));
+      .then((written) => copy(written, message))
+      .catch(() => toast.error(t("The file could not be made.")));
   };
   const sizeOf = (id: FormatId): string => {
     const bytes = sizes[id];
