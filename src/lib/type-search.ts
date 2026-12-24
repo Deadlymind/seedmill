@@ -47,7 +47,7 @@ const ALSO: Record<string, string> = {
   lookup: "linked value copy join price",
 };
 
-const plain = (text: string): string => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+const plain = (text: string): string => text.toLowerCase().normalize("NFD").replace(/[\p{M}\u00ad]/gu, "");
 
 /** Words that say nothing about a kind of field, as in "date of birth". */
 const SMALL = new Set(["a", "an", "and", "as", "for", "in", "of", "or", "the", "to", "with"]);
