@@ -1652,6 +1652,15 @@
     font-size: 16px;
   }
 }
+/* The longest names have sixteen letters in German and Russian, and stay whole. */
+@media (min-width: 381px) {
+  html:not([lang="en"]) .types-packet .packet-words {
+    padding-inline: 10px 4px;
+  }
+  html:is([lang="de"], [lang="ru"], [lang="uk"]) .types-packet .packet-name {
+    font-size: 16px;
+  }
+}
 .types-packet .packet-sample {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -2179,6 +2188,21 @@
   border-color: var(--edge);
   font-size: 15px;
   gap: 9px;
+}
+/* Longer words: the two buttons and the five numbers stay inside the window. */
+@media (max-width: 380px) {
+  html:not([lang="en"]) .sheet .table-do {
+    flex-wrap: wrap;
+  }
+  html:not([lang="en"]) .sheet .table-do .btn {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+    gap: 7px;
+  }
+  html:not([lang="en"]) .sheet .presets button {
+    padding-inline: 2px;
+    font-size: 14px;
+  }
 }
 .sheet .work-flower {
   justify-self: start;
